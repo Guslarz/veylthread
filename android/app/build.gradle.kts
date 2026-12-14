@@ -3,15 +3,17 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose") version "2.2.10"
 }
 
+group = "com.guslarz.veylthread"
+
 val releaseVersion = providers.gradleProperty("veylthreadVersion").orNull
 val releaseCode = providers.gradleProperty("veylthreadVersionCode").orNull
 val keystorePath = providers.environmentVariable("VEYLTHREAD_KEYSTORE").orNull
 
 android {
-    namespace = "io.veylthread.android"
+    namespace = "com.guslarz.veylthread.android"
     compileSdk = 37
     defaultConfig {
-        applicationId = "io.veylthread.android"
+        applicationId = "com.guslarz.veylthread"
         minSdk = 29
         targetSdk = 37
         versionName = releaseVersion ?: "dev"
@@ -56,4 +58,5 @@ dependencies {
     implementation("androidx.compose.material3:material3")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
     testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20240303")
 }
