@@ -1,12 +1,5 @@
-package io.veylthread.android
+package com.guslarz.veylthread.android.ui
 
-import android.content.pm.PackageManager
-import android.os.Build
-import android.os.Bundle
-import androidx.activity.ComponentActivity
-import androidx.activity.compose.setContent
-import androidx.activity.enableEdgeToEdge
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -30,7 +23,6 @@ import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -39,70 +31,26 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
-
-private const val LAN_PERMISSION = "android.permission.ACCESS_LOCAL_NETWORK"
-
-class MainActivity : ComponentActivity() {
-    private lateinit var remote: Remote
-    private var pendingConnect: (() -> Unit)? = null
-    private var permissionDenied by mutableStateOf(false)
-    private val requestLan = registerForActivityResult(ActivityResultContracts.RequestPermission()) { allowed ->
-        permissionDenied = !allowed
-        if (allowed) pendingConnect?.invoke()
-        pendingConnect = null
-    }
-
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
-        remote = Remote(this)
-        setContent {
-            MaterialTheme(
-                colorScheme = darkColorScheme(
-                    primary = Color(0xFFBCEAD2),
-                    onPrimary = Color(0xFF15362C),
-                    secondary = Color(0xFFE7CB91),
-                    background = Color(0xFF142124),
-                    surface = Color(0xFF142124),
-                    surfaceVariant = Color(0xFF263B3F),
-                ),
-            ) {
-                Veylthread(remote, permissionDenied, ::connect)
-            }
-        }
-    }
-
-    private fun connect(address: String, code: String) {
-        if (Build.VERSION.SDK_INT < 37 || checkSelfPermission(LAN_PERMISSION) == PackageManager.PERMISSION_GRANTED) {
-            permissionDenied = false
-            remote.connect(address, code)
-        } else {
-            pendingConnect = { remote.connect(address, code) }
-            requestLan.launch(LAN_PERMISSION)
-        }
-    }
-
-    override fun onStop() {
-        remote.disconnect()
-        super.onStop()
-    }
-
-    override fun onDestroy() {
-        remote.dispose()
-        super.onDestroy()
-    }
-}
+import com.guslarz.veylthread.android.connection.ConnectionState
+import com.guslarz.veylthread.android.input.InputCommand
+import com.guslarz.veylthread.android.keyboard.Keyboard
+import com.guslarz.veylthread.android.touchpad.Touchpad
 
 @Composable
-private fun Veylthread(remote: Remote, permissionDenied: Boolean, connect: (String, String) -> Unit) {
+internal fun VeylthreadScreen(
+    connection: ConnectionState,
+    permissionDenied: Boolean,
+    connect: (String, String) -> Unit,
+    disconnect: () -> Unit,
+    send: (InputCommand) -> Unit,
+) {
     var keyboard by rememberSaveable { mutableStateOf(false) }
-    var setup by rememberSaveable { mutableStateOf(remote.savedAddress.isBlank()) }
-    LaunchedEffect(remote.connected) {
-        if (remote.connected) setup = false
+    var setup by rememberSaveable { mutableStateOf(connection.savedAddress.isBlank()) }
+    LaunchedEffect(connection.connected) {
+        if (connection.connected) setup = false
     }
     Scaffold(contentWindowInsets = WindowInsets.safeDrawing) { insets ->
         Column(
@@ -115,15 +63,15 @@ private fun Veylthread(remote: Remote, permissionDenied: Boolean, connect: (Stri
             }
             Text(
                 if (permissionDenied) "Allow Nearby devices in Android settings to reach Raspberry Pi."
-                else remote.status,
-                color = if (remote.connected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                else connection.status,
+                color = if (connection.connected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
             )
             if (setup) {
-                ConnectionForm(remote, connect)
+                ConnectionForm(connection, connect, disconnect)
             } else {
-                if (!remote.connected && !remote.connecting) {
+                if (!connection.connected && !connection.connecting) {
                     OutlinedButton(onClick = {
-                        if (remote.savedAddress.isBlank()) setup = true else connect(remote.savedAddress, "")
+                        if (connection.savedAddress.isBlank()) setup = true else connect(connection.savedAddress, "")
                     }) { Text("Connect") }
                 }
                 SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
@@ -137,9 +85,9 @@ private fun Veylthread(remote: Remote, permissionDenied: Boolean, connect: (Stri
                     ) { Text("Keyboard") }
                 }
                 if (keyboard) {
-                    Keyboard(remote.connected, remote::send)
+                    Keyboard(connection.connected, send)
                 } else {
-                    Touchpad(Modifier.weight(1f).fillMaxWidth(), remote.connected, remote::send)
+                    Touchpad(Modifier.weight(1f).fillMaxWidth(), connection.connected, send)
                 }
             }
         }
@@ -147,8 +95,12 @@ private fun Veylthread(remote: Remote, permissionDenied: Boolean, connect: (Stri
 }
 
 @Composable
-private fun ConnectionForm(remote: Remote, connect: (String, String) -> Unit) {
-    var address by remember(remote.savedAddress) { mutableStateOf(remote.savedAddress) }
+private fun ConnectionForm(
+    connection: ConnectionState,
+    connect: (String, String) -> Unit,
+    disconnect: () -> Unit,
+) {
+    var address by remember(connection.savedAddress) { mutableStateOf(connection.savedAddress) }
     var code by remember { mutableStateOf("") }
     Column(
         Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
@@ -169,10 +121,10 @@ private fun ConnectionForm(remote: Remote, connect: (String, String) -> Unit) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(
                 onClick = { connect(address, code) },
-                enabled = address.isNotBlank() && !remote.connecting,
+                enabled = address.isNotBlank() && !connection.connecting,
             ) { Text("Connect") }
-            if (remote.connected || remote.connecting) {
-                OutlinedButton(onClick = remote::disconnect) { Text("Disconnect") }
+            if (connection.connected || connection.connecting) {
+                OutlinedButton(onClick = disconnect) { Text("Disconnect") }
             }
         }
     }
