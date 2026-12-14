@@ -34,7 +34,9 @@ Debug APK znajdziesz w `android/app/build/outputs/apk/debug/`, a archiwa serwera
    base64 -w0 veylthread-release.p12 | gh secret set ANDROID_KEYSTORE_BASE64
    ```
 
-4. Wypchnij tag `vMAJOR.MINOR.PATCH` na commit należący do `master`. Tag jest źródłem wersji klienta i serwera. Numer Androida to `MAJOR * 1000000 + MINOR * 1000 + PATCH + 1`. Skrypt [version.sh](scripts/version.sh) pilnuje formatu i zakresu.
-5. GitHub Actions najpierw uruchamia `verify`, następnie podpisuje APK, buduje serwer ARM64 i ARMv7, tworzy sumy kontrolne i publikuje pliki w GHCR oraz GitHub Releases. Uprawnienie `packages: write` musi być dostępne dla tokena workflow. Przy publicznej dystrybucji zmień widoczność pakietu GHCR po pierwszej publikacji. Jest ustawiana niezależnie od widoczności repozytorium.
+4. W **Actions → Release → Run workflow** wybierz gałąź `master` i ustaw `bump` na `patch`, `minor` (domyślnie) lub `major`. Workflow podbija najwyższy poprawny tag wersji w repozytorium. Jeśli tagów wersji jeszcze nie ma, liczy od `v0.0.0`, więc domyślny wybór daje `v0.1.0`.
+5. GitHub Actions uruchamia `verify`, podpisuje APK, buduje serwer ARM64 i ARMv7 oraz tworzy sumy kontrolne. Po udanym budowaniu zapisuje nowy tag, a następnie publikuje pliki w GHCR oraz GitHub Releases. Uprawnienie `packages: write` musi być dostępne dla tokena workflow. Przy publicznej dystrybucji zmień widoczność pakietu GHCR po pierwszej publikacji. Jest ustawiana niezależnie od widoczności repozytorium.
+
+Tag jest źródłem wersji klienta i serwera. Numer Androida to `MAJOR * 1000000 + MINOR * 1000 + PATCH + 1`. Skrypt [version.sh](scripts/version.sh) pilnuje formatu i zakresu.
 
 Ten sam klucz trzeba zachować przez kolejne aktualizacje. Po pierwszym wydaniu sprawdź instalację, a po następnym aktualizację na telefonie oraz pobranie z GHCR bez logowania, jeśli pakiet ma być publiczny.
