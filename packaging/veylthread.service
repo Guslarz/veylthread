@@ -1,0 +1,24 @@
+[Unit]
+Description=Veylthread remote mouse and keyboard
+Requires=dev-uinput.device
+After=network.target dev-uinput.device
+
+[Service]
+Type=simple
+User=veylthread
+Group=veylthread
+Environment=VEYLTHREAD_LISTEN=:47717
+EnvironmentFile=-/etc/veylthread/listen.conf
+ExecStart=/usr/local/bin/veylthread-server serve --listen ${VEYLTHREAD_LISTEN}
+Restart=on-failure
+RestartSec=2s
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+DevicePolicy=closed
+DeviceAllow=/dev/uinput rw
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+
+[Install]
+WantedBy=multi-user.target
