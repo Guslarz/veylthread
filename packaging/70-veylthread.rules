@@ -1,0 +1,1 @@
+SUBSYSTEM=="misc", KERNEL=="uinput", GROUP="veylthread", MODE="0660", TAG+="systemd"
