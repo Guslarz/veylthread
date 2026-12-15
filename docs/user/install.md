@@ -27,12 +27,15 @@ Kod parowania daje dostęp do zdalnego wejścia. Przenieś go bezpośrednio na t
 1. Otwórz APK na telefonie. Jeżeli system poprosi, zezwól używanej aplikacji (np. Pliki) na instalowanie z tego źródła. Gdy instalator urządzenia ogranicza instalację z pliku, możesz użyć `adb install ścieżka/do/aplikacji.apk` po włączeniu debugowania USB.
 2. W Veylthread wpisz adres Pi widoczny w wyniku `hostname -I` i wklej kod. Kliknij **Connect**. Zaakceptuj uprawnienie do sieci lokalnej, jeżeli system o nie zapyta.
 3. Na ekranie **Touchpad** przesuń palcem, stuknij jednym lub dwoma palcami, przewijaj dwoma palcami, a do przeciągnięcia przytrzymaj palec przed przesunięciem.
-4. Na ekranie **Keyboard** dotknij pola tekstowego. Litery, cyfry, podstawowa interpunkcja i polskie znaki są wysyłane do aktywnego pola na Pi. Aby wykonać np. Ctrl+A, zaznacz **Ctrl**, po czym wpisz `a`. Modyfikator zeruje się po klawiszu lub skrócie.
+4. Na ekranie **Keyboard** wybierz tryb.
+   - **Live** otwiera klawiaturę Androida. Wpisywane znaki od razu trafiają do aktywnego pola na Pi. Po schowaniu klawiatury możesz ją przywołać przyciskiem **Show keyboard**.
+   - **Manual** otwiera klawiaturę QWERTY w poziomie. Dotknij klawiszy, np. **Ctrl** i **A**, a potem naciśnij **Send**, aby nacisnąć je razem na Pi, lub **Save**, aby zapisać kombinację.
+   - **Shortcuts** pokazuje zapisane skróty. Dotknij kombinacji, aby ją uruchomić. **Add shortcut** otwiera klawiaturę do wybrania klawiszy. Użyj **Move up**, **Move down** i **Remove**, aby uporządkować listę.
 5. Po powrocie do aplikacji użyj **Connect**, aby wznowić sterowanie. Jeżeli zmienił się adres Pi, otwórz **Connection** i podaj nowy adres oraz kod.
 
 ## Aktualizacja i diagnostyka
 
-Uruchom instalator z nowego archiwum serwera. Zachowa tożsamość w `/etc/veylthread/server.json`. Na telefonie otwórz nowy APK podpisany tym samym kluczem. Parowanie jest zapisywane lokalnie w aplikacji.
+Wysyłanie kombinacji z trybów **Manual** i **Shortcuts** wymaga aktualizacji serwera. Uruchom instalator z nowego archiwum serwera. Zachowa tożsamość w `/etc/veylthread/server.json`. Na telefonie otwórz nowy APK podpisany tym samym kluczem. Parowanie jest zapisywane lokalnie w aplikacji.
 
 Jeżeli masz wcześniejszą wersję klienta z identyfikatorem `io.veylthread.android`, Android zainstaluje wersję `com.guslarz.veylthread` jako osobną aplikację. W nowej aplikacji wpisz adres Pi i wklej dotychczasowy kod parowania. To samo dotyczy wersji debugowania, których identyfikatory mają końcówkę `.debug`.
 

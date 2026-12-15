@@ -36,6 +36,29 @@ var letterCodes = [26]uint16{
 	49, 24, 25, 16, 19, 31, 20, 22, 47, 17, 45, 21, 44,
 }
 
+var chordCodes = map[string]uint16{
+	"1": 2, "2": 3, "3": 4, "4": 5, "5": 6, "6": 7, "7": 8, "8": 9, "9": 10, "0": 11,
+	"f1": 59, "f2": 60, "f3": 61, "f4": 62, "f5": 63, "f6": 64,
+	"f7": 65, "f8": 66, "f9": 67, "f10": 68, "f11": 87, "f12": 88,
+	"grave": 41, "minus": 12, "equal": 13, "leftbracket": 26, "rightbracket": 27,
+	"backslash": 43, "semicolon": 39, "apostrophe": 40, "comma": 51, "period": 52, "slash": 53,
+	"capslock": 58, "insert": 110, "home": 102, "end": 107, "pageup": 104, "pagedown": 109,
+	"printscreen": 99, "scrolllock": 70, "pause": 119, "menu": 127,
+}
+
+var chordModifiers = map[string]uint16{
+	"ctrl": keyCtrl, "shift": keyShift, "alt": keyAlt, "meta": 125,
+	"rightctrl": 97, "rightshift": 54, "altgr": keyAltGr, "rightmeta": 126,
+}
+
+func keyCode(name string) (uint16, bool) {
+	if len(name) == 1 && name[0] >= 'a' && name[0] <= 'z' {
+		return letterCodes[name[0]-'a'], true
+	}
+	code, ok := keyCodes[name]
+	return code, ok
+}
+
 type symbol struct {
 	code uint16
 	mod  uint16
@@ -82,15 +105,46 @@ func symbolFor(r rune) (symbol, bool) {
 var syncEvent = event{kind: evSync}
 
 func keyEvents(code uint16, mods []uint16) []event {
-	events := make([]event, 0, len(mods)*2+4)
-	for _, mod := range mods {
-		events = append(events, event{evKey, mod, 1})
+	return strokeEvents(append(mods, code))
+}
+
+func strokeEvents(codes []uint16) []event {
+	events := make([]event, 0, len(codes)*2+2)
+	for _, code := range codes {
+		events = append(events, event{evKey, code, 1})
 	}
-	events = append(events, event{evKey, code, 1}, syncEvent, event{evKey, code, 0})
-	for i := len(mods) - 1; i >= 0; i-- {
-		events = append(events, event{evKey, mods[i], 0})
+	events = append(events, syncEvent)
+	for i := len(codes) - 1; i >= 0; i-- {
+		events = append(events, event{evKey, codes[i], 0})
 	}
 	return append(events, syncEvent)
+}
+
+func chordEvents(keys []string) ([]event, bool) {
+	if len(keys) == 0 || len(keys) > len(letterCodes)+len(keyCodes)+len(chordCodes)+len(chordModifiers) {
+		return nil, false
+	}
+	var mods, rest []uint16
+	seen := make(map[string]bool, len(keys))
+	for _, name := range keys {
+		if seen[name] {
+			return nil, false
+		}
+		seen[name] = true
+		if code, ok := chordModifiers[name]; ok {
+			mods = append(mods, code)
+			continue
+		}
+		code, ok := keyCode(name)
+		if !ok {
+			code, ok = chordCodes[name]
+		}
+		if !ok {
+			return nil, false
+		}
+		rest = append(rest, code)
+	}
+	return strokeEvents(append(mods, rest...)), true
 }
 
 type inputSession struct {
@@ -145,10 +199,7 @@ func (s *inputSession) events(msg message) ([]event, bool) {
 			return keyEvents(code, nil), true
 		}
 	case "key":
-		code, ok := keyCodes[msg.Key]
-		if len(msg.Key) == 1 && msg.Key[0] >= 'a' && msg.Key[0] <= 'z' {
-			code, ok = letterCodes[msg.Key[0]-'a'], true
-		}
+		code, ok := keyCode(msg.Key)
 		if !ok || len(msg.Mods) > len(modifiers) {
 			return nil, false
 		}
@@ -163,6 +214,8 @@ func (s *inputSession) events(msg message) ([]event, bool) {
 			mods = append(mods, mod)
 		}
 		return keyEvents(code, mods), true
+	case "chord":
+		return chordEvents(msg.Keys)
 	case "text":
 		if msg.Text == "" || utf8.RuneCountInString(msg.Text) > 64 {
 			return nil, false

@@ -32,6 +32,7 @@ class ProtocolTest {
     fun encodesInputAsProtocolFrames() {
         val wire = ByteArrayOutputStream().apply {
             send(InputCommand.Key("a", setOf("ctrl", "shift")).encode())
+            send(InputCommand.Chord(listOf("ctrl", "a", "f12")).encode())
             send(InputCommand.Text("żółć").encode())
             send(InputCommand.Move(127, -127).encode())
             send(InputCommand.Scroll(-10).encode())
@@ -45,6 +46,11 @@ class ProtocolTest {
         assertEquals("a", key.getString("key"))
         assertEquals("ctrl", key.getJSONArray("mods").getString(0))
         assertEquals("shift", key.getJSONArray("mods").getString(1))
+
+        val chord = input.receive()
+        assertEquals("chord", chord.getString("type"))
+        val keys = chord.getJSONArray("keys")
+        assertEquals(listOf("ctrl", "a", "f12"), (0 until keys.length()).map(keys::getString))
 
         val text = input.receive()
         assertEquals("text", text.getString("type"))

@@ -38,11 +38,11 @@ internal class TlsSession : RemoteSession {
         }
     }
 
-    override suspend fun run(address: RemoteAddress, pairing: PairingCode, onReady: suspend () -> Unit) {
+    override suspend fun run(address: RemoteAddress, pairing: PairingCode, onReady: suspend (supportsChords: Boolean) -> Unit) {
         withContext(Dispatchers.IO) { exchange(address, pairing, onReady) }
     }
 
-    private suspend fun exchange(address: RemoteAddress, pairing: PairingCode, onReady: suspend () -> Unit) {
+    private suspend fun exchange(address: RemoteAddress, pairing: PairingCode, onReady: suspend (supportsChords: Boolean) -> Unit) {
         val trust = object : X509TrustManager {
             override fun getAcceptedIssuers(): Array<X509Certificate> = emptyArray()
 
@@ -75,7 +75,7 @@ internal class TlsSession : RemoteSession {
             if (reply.optString("type") != "ready" || reply.optInt("version") != 1) {
                 throw RemoteFailure("The server uses an incompatible protocol.")
             }
-            onReady()
+            onReady(reply.optBoolean("chords"))
             coroutineScope {
                 val writer = launch {
                     try {

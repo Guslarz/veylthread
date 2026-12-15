@@ -36,7 +36,7 @@ class RemoteTest {
         val move = InputCommand.Move(10, -5)
         remote.send(move)
         assertTrue(session.commands.isEmpty())
-        session.authorization.complete(Unit)
+        session.authorization.complete(false)
         assertTrue(remote.state.value.connected)
         assertEquals(SavedPairing("host:5000", code), store.saved)
         assertEquals("host:5000", remote.state.value.savedAddress)
@@ -63,7 +63,7 @@ class RemoteTest {
         val old = sessions.single()
         remote.connect("new-host", code)
         assertTrue(old.stopped)
-        old.authorization.complete(Unit)
+        old.authorization.complete(false)
         assertTrue(remote.state.value.connecting)
 
         val replacement = sessions.last()
@@ -79,7 +79,7 @@ class RemoteTest {
     fun fullQueueDisconnectsAndAsksUserToReconnect() {
         remote.connect("host", code)
         val session = sessions.single()
-        session.authorization.complete(Unit)
+        session.authorization.complete(false)
         session.acceptingCommands = false
 
         remote.send(InputCommand.Drag(pressed = false))
@@ -87,6 +87,28 @@ class RemoteTest {
         assertTrue(session.stopped)
         assertFalse(remote.state.value.connected)
         assertEquals("Connection too slow. Reconnect to continue.", remote.state.value.status)
+    }
+
+    @Test
+    fun chordSupportBelongsToTheCurrentSession() {
+        val chord = InputCommand.Chord(listOf("ctrl", "a"))
+        remote.connect("host", code)
+        val supported = sessions.single()
+        supported.authorization.complete(true)
+        assertTrue(remote.state.value.supportsChords)
+        remote.send(chord)
+        assertEquals(listOf(chord), supported.commands)
+
+        remote.disconnect()
+        assertFalse(remote.state.value.supportsChords)
+        remote.connect("host", "")
+        val legacy = sessions.last()
+        legacy.authorization.complete(false)
+        assertTrue(remote.state.value.connected)
+        assertFalse(remote.state.value.supportsChords)
+        remote.send(chord)
+        assertTrue(legacy.commands.isEmpty())
+        remote.dispose()
     }
 
     private class MemoryPairingStore : PairingStore {
@@ -102,18 +124,17 @@ class RemoteTest {
     }
 
     private class TestSession : RemoteSession {
-        val authorization = CompletableDeferred<Unit>()
+        val authorization = CompletableDeferred<Boolean>()
         val commands = mutableListOf<InputCommand>()
         var acceptingCommands = true
         var stopped = false
         lateinit var destination: RemoteAddress
         lateinit var pairing: PairingCode
 
-        override suspend fun run(address: RemoteAddress, pairing: PairingCode, onReady: suspend () -> Unit) {
+        override suspend fun run(address: RemoteAddress, pairing: PairingCode, onReady: suspend (supportsChords: Boolean) -> Unit) {
             destination = address
             this.pairing = pairing
-            authorization.await()
-            onReady()
+            onReady(authorization.await())
             kotlinx.coroutines.awaitCancellation()
         }
 

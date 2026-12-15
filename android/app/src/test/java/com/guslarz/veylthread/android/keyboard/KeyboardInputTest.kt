@@ -34,6 +34,20 @@ class KeyboardInputTest {
     }
 
     @Test
+    fun forwardsComposingTextAndAvoidsRepeatingItOnCommit() {
+        val first = KeyboardInput().edit("g", composing = true, empty = false, wasPlaceholder = true, send = send)
+        assertEquals(listOf(InputCommand.Text("g")), commands)
+
+        commands.clear()
+        val correction = first.input.edit("G", composing = true, empty = false, wasPlaceholder = false, send = send)
+        assertEquals(listOf(InputCommand.Key("backspace", emptySet()), InputCommand.Text("G")), commands)
+
+        commands.clear()
+        correction.input.edit("G", composing = false, empty = false, wasPlaceholder = false, send = send)
+        assertTrue(commands.isEmpty())
+    }
+
+    @Test
     fun keyboardChunksTextAndCanDeleteOnAnEmptyField() {
         val text = "ą".repeat(135)
         KeyboardInput().edit(text, composing = false, empty = false, wasPlaceholder = true, send = send)

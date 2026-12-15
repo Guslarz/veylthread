@@ -29,14 +29,14 @@ internal data class KeyboardInput(
     }
 
     fun edit(
-        stable: String,
+        text: String,
         composing: Boolean,
         empty: Boolean,
         wasPlaceholder: Boolean,
         send: (InputCommand) -> Unit,
     ): KeyboardEdit {
-        val supported = stable.filter(::isRemoteCharacter)
-        var input = copy(notice = if (supported != stable) "Some characters are unavailable on Raspberry Pi." else "")
+        val supported = text.filter(::isRemoteCharacter)
+        var input = copy(notice = if (supported != text) "Some characters are unavailable on Raspberry Pi." else "")
         val change = textChange(mirrored, supported)
         val backspaces = if (change.backspaces == 0 && empty && wasPlaceholder) 1 else change.backspaces
         repeat(backspaces) { input = input.press("backspace", send) }
@@ -52,7 +52,7 @@ internal data class KeyboardInput(
             }
         }
         typed.chunked(MAX_TEXT_LENGTH).forEach { send(InputCommand.Text(it)) }
-        val resetField = !composing && (empty || supported != stable || supported.length > 200)
+        val resetField = !composing && (empty || supported != text || supported.length > 200)
         return KeyboardEdit(input.copy(mirrored = if (resetField) "" else supported), resetField)
     }
 }

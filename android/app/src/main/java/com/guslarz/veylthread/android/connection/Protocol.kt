@@ -50,6 +50,7 @@ internal fun InputCommand.encode(): JSONObject = when (this) {
     is InputCommand.Click -> event("button", "button" to if (right) "right" else "left", "action" to "tap")
     is InputCommand.Drag -> event("button", "button" to "left", "action" to if (pressed) "down" else "up")
     is InputCommand.Key -> event("key", "key" to name, "mods" to JSONArray(modifiers.toList()))
+    is InputCommand.Chord -> event("chord", "keys" to JSONArray(keys))
     is InputCommand.Text -> event("text", "text" to value)
 }
 

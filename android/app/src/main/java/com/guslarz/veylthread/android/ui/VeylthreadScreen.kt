@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
@@ -31,12 +32,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.guslarz.veylthread.android.connection.ConnectionState
 import com.guslarz.veylthread.android.input.InputCommand
 import com.guslarz.veylthread.android.keyboard.Keyboard
+import com.guslarz.veylthread.android.keyboard.KeyboardMode
 import com.guslarz.veylthread.android.touchpad.Touchpad
 
 @Composable
@@ -48,44 +51,65 @@ internal fun VeylthreadScreen(
     send: (InputCommand) -> Unit,
 ) {
     var keyboard by rememberSaveable { mutableStateOf(false) }
+    var keyboardMode by rememberSaveable { mutableStateOf(KeyboardMode.Live) }
     var setup by rememberSaveable { mutableStateOf(connection.savedAddress.isBlank()) }
     LaunchedEffect(connection.connected) {
         if (connection.connected) setup = false
     }
+    val typing = keyboardMode == KeyboardMode.Live && connection.connected &&
+        WindowInsets.ime.getBottom(LocalDensity.current) > 0
+    val compact = !setup && keyboard && (keyboardMode == KeyboardMode.Manual || typing)
     Scaffold(contentWindowInsets = WindowInsets.safeDrawing) { insets ->
         Column(
-            Modifier.fillMaxSize().padding(insets).consumeWindowInsets(insets).imePadding().padding(16.dp),
+            Modifier.fillMaxSize().padding(insets).consumeWindowInsets(insets).imePadding()
+                .padding(if (compact) 8.dp else 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("Veylthread", style = MaterialTheme.typography.headlineSmall)
-                TextButton(onClick = { setup = !setup }) { Text(if (setup) "Done" else "Connection") }
+            if (!compact) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("Veylthread", style = MaterialTheme.typography.headlineSmall)
+                    TextButton(onClick = { setup = !setup }) { Text(if (setup) "Done" else "Connection") }
+                }
+                Text(
+                    if (permissionDenied) "Allow Nearby devices in Android settings to reach Raspberry Pi."
+                    else connection.status,
+                    color = if (connection.connected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                )
             }
-            Text(
-                if (permissionDenied) "Allow Nearby devices in Android settings to reach Raspberry Pi."
-                else connection.status,
-                color = if (connection.connected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-            )
             if (setup) {
                 ConnectionForm(connection, connect, disconnect)
             } else {
-                if (!connection.connected && !connection.connecting) {
+                if (!compact && !connection.connected && !connection.connecting) {
                     OutlinedButton(onClick = {
                         if (connection.savedAddress.isBlank()) setup = true else connect(connection.savedAddress, "")
                     }) { Text("Connect") }
                 }
-                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                    SegmentedButton(
-                        selected = !keyboard, onClick = { keyboard = false },
-                        shape = SegmentedButtonDefaults.itemShape(0, 2),
-                    ) { Text("Touchpad") }
-                    SegmentedButton(
-                        selected = keyboard, onClick = { keyboard = true },
-                        shape = SegmentedButtonDefaults.itemShape(1, 2),
-                    ) { Text("Keyboard") }
+                if (!compact) {
+                    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                        SegmentedButton(
+                            selected = !keyboard, onClick = { keyboard = false },
+                            shape = SegmentedButtonDefaults.itemShape(0, 2),
+                        ) { Text("Touchpad") }
+                        SegmentedButton(
+                            selected = keyboard, onClick = { keyboard = true },
+                            shape = SegmentedButtonDefaults.itemShape(1, 2),
+                        ) { Text("Keyboard") }
+                    }
                 }
                 if (keyboard) {
-                    Keyboard(connection.connected, send)
+                    Keyboard(
+                        connection = connection,
+                        send = send,
+                        mode = keyboardMode,
+                        showTouchpad = compact,
+                        imeVisible = typing,
+                        onModeChange = { keyboardMode = it },
+                        onTouchpad = {
+                            keyboardMode = KeyboardMode.Live
+                            keyboard = false
+                        },
+                        modifier = Modifier.weight(1f).fillMaxWidth(),
+                    )
                 } else {
                     Touchpad(Modifier.weight(1f).fillMaxWidth(), connection.connected, send)
                 }

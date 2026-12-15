@@ -22,7 +22,7 @@ internal interface PairingStore {
 }
 
 internal interface RemoteSession {
-    suspend fun run(address: RemoteAddress, pairing: PairingCode, onReady: suspend () -> Unit)
+    suspend fun run(address: RemoteAddress, pairing: PairingCode, onReady: suspend (supportsChords: Boolean) -> Unit)
     fun send(command: InputCommand): Boolean
     fun stop()
 }
@@ -33,6 +33,7 @@ internal data class ConnectionState(
     val savedAddress: String,
     val status: String = "Disconnected",
     val phase: ConnectionPhase = ConnectionPhase.DISCONNECTED,
+    val supportsChords: Boolean = false,
 ) {
     val connecting: Boolean get() = phase == ConnectionPhase.CONNECTING
     val connected: Boolean get() = phase == ConnectionPhase.CONNECTED
@@ -72,11 +73,16 @@ internal class Remote(
         val session = openSession()
         val job = scope.launch(start = CoroutineStart.LAZY) {
             try {
-                session.run(destination, pairing) {
+                session.run(destination, pairing) { supportsChords ->
                     withContext(dispatcher) {
                         if (current?.session === session) {
                             store.save(SavedPairing(enteredAddress, resolvedCode))
-                            connection.value = ConnectionState(enteredAddress, "Connected", ConnectionPhase.CONNECTED)
+                            connection.value = ConnectionState(
+                                savedAddress = enteredAddress,
+                                status = "Connected",
+                                phase = ConnectionPhase.CONNECTED,
+                                supportsChords = supportsChords,
+                            )
                         }
                     }
                 }
@@ -94,7 +100,7 @@ internal class Remote(
                 session.stop()
                 if (current?.session === session) {
                     current = null
-                    connection.value = connection.value.copy(phase = ConnectionPhase.DISCONNECTED)
+                    connection.value = connection.value.copy(phase = ConnectionPhase.DISCONNECTED, supportsChords = false)
                 }
             }
         }
@@ -105,7 +111,9 @@ internal class Remote(
 
     fun send(command: InputCommand) {
         val session = current?.session ?: return
-        if (state.value.connected && !session.send(command)) {
+        val connection = state.value
+        if (!connection.connected || (command is InputCommand.Chord && !connection.supportsChords)) return
+        if (!session.send(command)) {
             disconnect()
             update("Connection too slow. Reconnect to continue.")
         }
@@ -125,6 +133,6 @@ internal class Remote(
     }
 
     private fun update(status: String, phase: ConnectionPhase = ConnectionPhase.DISCONNECTED) {
-        connection.value = connection.value.copy(status = status, phase = phase)
+        connection.value = connection.value.copy(status = status, phase = phase, supportsChords = false)
     }
 }

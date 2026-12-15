@@ -18,7 +18,7 @@ Telefon z Androidem steruje pulpitem Raspberry Pi w tej samej sieci IP. Konfigur
 4. Uruchom serwer ponownie, połącz zapisany telefon i powtórz próbę. Zainstaluj nowszy APK podpisany tym samym kluczem i sprawdź, czy parowanie przetrwało.
 5. Uruchom `verify` dla PR-a. Po zatwierdzeniu wydania pobierz APK i paczkę serwera z tego samego tagu i porównaj SHA-256 z plikiem z wydania.
 
-Kontrakt między klientem i serwerem opisuje [protokół v1](protocol-v1.md).
+Kontrakt między klientem i serwerem opisuje [protokół v1](protocol-v1.md). Aktualne zachowanie ekranu Keyboard i jego kryteria odbioru opisuje [specyfikacja trybów Keyboard](protocol-v1.md#tryby-keyboard-w-aplikacji-android).
 
 ## Rozdzielenie logiki klienta od interfejsu
 
