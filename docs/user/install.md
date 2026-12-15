@@ -1,16 +1,16 @@
-# Instalacja Veylthread
+# Installing Veylthread
 
-Potrzebujesz telefonu z Androidem 10 lub nowszym, Raspberry Pi OS Desktop oraz wspólnej sieci lokalnej. Android 17 poprosi o dostęp do urządzeń w pobliżu. Pi może być podłączone do routera kablem Ethernet. Sieć gościnna z izolacją klientów może blokować połączenie.
+You need a phone running Android 10 or later, a Raspberry Pi running Raspberry Pi OS Desktop, and a shared local network. Android 17 will ask for access to nearby devices. The Pi can connect to the router over Ethernet. A guest network with client isolation may block the connection.
 
-## Pobierz pliki
+## Download the files
 
-Otwórz **Releases** w repozytorium Veylthread. Z jednego wydania pobierz APK, właściwe archiwum serwera i `SHA256SUMS`. Na Pi polecenie `uname -m` zwróci zwykle `aarch64` dla ARM64 lub `armv7l` dla ARMv7. Na Raspberry Pi 5 z 64-bitowym Raspberry Pi OS wybierz ARM64. W katalogu z pobranymi plikami możesz je sprawdzić przez `sha256sum -c --ignore-missing SHA256SUMS`.
+Open **Releases** in the Veylthread repository. Download the APK, the appropriate server archive, and `SHA256SUMS` from the same release. On the Pi, `uname -m` typically returns `aarch64` for ARM64 or `armv7l` for ARMv7. For a Raspberry Pi 5 running 64-bit Raspberry Pi OS, select ARM64. In the download directory, run `sha256sum -c --ignore-missing SHA256SUMS` to verify the files.
 
-Te same pliki są w GitHub Packages. Z komputera z zainstalowanym ORAS pobierzesz je poleceniem `oras pull ghcr.io/OWNER/REPOSITORY:TAG`, podstawiając właściciela, nazwę repozytorium małymi literami i tag. Pakiet prywatny wymaga uwierzytelnienia.
+The same files are available in GitHub Packages. On a computer with ORAS installed, run `oras pull ghcr.io/OWNER/REPOSITORY:TAG` with the owner, the lowercase repository name, and the release tag. Private packages require authentication.
 
 ## Raspberry Pi
 
-W przykładzie zastąp `VERSION` numerem wydania bez `v` i w razie potrzeby wybierz `armv7`.
+Replace `VERSION` with the release version without the leading `v`. Replace `arm64` with `armv7` if needed.
 
 ```sh
 tar -xzf veylthread-server-VERSION-linux-arm64.tar.gz
@@ -19,30 +19,32 @@ sudo apt install avahi-daemon
 sudo ./install.sh
 ```
 
-Uruchom instalator przez `sudo` z konta używanego na pulpicie Pi. Na tym koncie pojawią się powiadomienia z kodem. Przy instalacji z powłoki roota wskaż konto przez `VEYLTHREAD_DESKTOP_USER`. Zapora na Pi musi przepuszczać mDNS (UDP 5353) i połączenia z sieci lokalnej na port serwera (domyślnie TCP 47717). Do wprowadzania tekstu w ustawieniach klawiatury pulpitu wybierz układ **Polish** z wariantem domyślnym.
+Run the installer with `sudo` from the account used on the Pi desktop. Pairing notifications appear in that account's desktop session. If you install from a root shell, set `VEYLTHREAD_DESKTOP_USER` to the desktop account. If the Pi has a firewall, allow mDNS on UDP port 5353 and connections from the local network to the server's TCP port, which defaults to 47717. For text entry, select the **Polish** layout with the default variant in the desktop keyboard settings.
 
 ## Android
 
-1. Otwórz APK na telefonie. Jeżeli system poprosi, zezwól używanej aplikacji (np. Pliki) na instalowanie z tego źródła. Gdy instalator urządzenia ogranicza instalację z pliku, możesz użyć `adb install ścieżka/do/aplikacji.apk` po włączeniu debugowania USB.
-2. Otwórz Veylthread i zaakceptuj dostęp do sieci lokalnej, jeżeli Android o niego zapyta. Wybierz serwer z listy. Na pulpicie Pi pojawi się powiadomienie z sześciocyfrowym kodem. Przepisz go w ciągu minuty i wybierz **Pair and connect**. Po wygaśnięciu użyj **Request code**. Każdego kodu można użyć do jednego parowania.
-3. Na ekranie **Touchpad** przesuń palcem, stuknij jednym lub dwoma palcami, przewijaj dwoma palcami, a do przeciągnięcia przytrzymaj palec przed przesunięciem.
-4. Na ekranie **Keyboard** wybierz tryb.
-   - **Live** otwiera klawiaturę Androida. Wpisywane znaki od razu trafiają do aktywnego pola na Pi. Po schowaniu klawiatury możesz ją przywołać przyciskiem **Show keyboard**.
-   - **Manual** otwiera klawiaturę QWERTY w poziomie. Dotknij klawiszy, np. **Ctrl** i **A**, a potem naciśnij **Send**, aby nacisnąć je razem na Pi, lub **Save**, aby zapisać kombinację.
-   - **Shortcuts** pokazuje zapisane skróty. Dotknij kombinacji, aby ją uruchomić. **Add shortcut** otwiera klawiaturę do wybrania klawiszy. Użyj **Move up**, **Move down** i **Remove**, aby uporządkować listę.
-5. Po powrocie do aplikacji użyj **Connect** lub wybierz serwer oznaczony jako **Paired**. Aplikacja odnajduje aktualny adres serwera i łączy się bez kodu.
+1. Open the APK on your phone. If prompted, allow the app you used to open it, such as Files, to install from that source. If the device installer restricts installation from files, enable USB debugging and use `adb install path/to/app.apk`.
+2. Open Veylthread and grant local network permission if prompted. Select the server from the list. A desktop notification on the Pi shows a six-digit code. Enter it within one minute and tap **Pair and connect**. If the code expires, tap **Request code**. Each code can authorize one pairing.
+3. On the **Touchpad** screen, swipe to move the pointer, tap with one or two fingers to click, and swipe with two fingers to scroll. To drag, hold a finger down before moving it.
+4. On the **Keyboard** screen, choose a mode.
+   - **Live** opens the Android keyboard. As you type, characters appear in the active field on the Pi. If you dismiss the keyboard, tap **Show keyboard** to reopen it.
+   - **Manual** opens a QWERTY keyboard in landscape. Select keys such as **Ctrl** and **A**, then tap **Send** to press them together on the Pi or **Save** to store the combination.
+   - **Shortcuts** lists saved shortcuts. Tap a shortcut to run it. **Add shortcut** opens the keyboard so you can select keys. Use **Move up**, **Move down**, and **Remove** to manage the list.
+5. When you return to the app, tap **Connect** or select the server marked **Paired**. The app finds its current address and connects without asking for a code.
 
-Na ekranie połączenia pasek postępu oznacza, że wyszukiwanie trwa. Użyj **Stop search**, aby je zatrzymać, lub **Find servers**, aby je ponowić. Możesz wybierać serwery z listy także w trakcie wyszukiwania.
+The progress bar on the connection screen shows that discovery is running. Tap **Stop search** to stop it or **Find servers** to start again. You can select servers from the list while discovery runs.
 
-Do ręcznego połączenia wybierz **Connect by address** i podaj adres serwera. Długi kod do tego trybu otrzymasz na Pi poleceniem `sudo veylthread-server pairing-code`. Przy uruchomieniu z własną konfiguracją przekaż tę samą ścieżkę w opcji `--config`.
+To connect manually, tap **Connect by address** and enter the server address. Run `sudo veylthread-server pairing-code` on the Pi to get the long code for this mode. If the server uses a custom configuration, pass the same path with `--config`. This code grants remote input access. Transfer it directly to the phone and keep it private.
 
-## Aktualizacja i diagnostyka
+## Updates and troubleshooting
 
-Wysyłanie kombinacji z trybów **Manual** i **Shortcuts** wymaga aktualnego serwera. Uruchom instalator z nowego archiwum serwera. Zachowa tożsamość w `/etc/veylthread/server.json`. Na telefonie otwórz nowy APK podpisany tym samym kluczem. Parowania są zapisywane na Pi w `/var/lib/veylthread` i w aplikacji.
+Update the server to send key combinations from **Manual** and **Shortcuts**. Run the installer from the new server archive. It preserves the server identity in `/etc/veylthread/server.json`. On the phone, open the new APK signed with the same key. Pairings are stored on the Pi in `/var/lib/veylthread` and in the app.
 
-Android instaluje wersję `com.guslarz.veylthread` jako osobną aplikację obok wydania `io.veylthread.android`. W takim przypadku wybierz serwer i sparuj nową aplikację od nowa. To samo dotyczy wersji debugowania z końcówką `.debug`.
+Android installs `com.guslarz.veylthread` as a separate app alongside the older `io.veylthread.android` app. Select the server and pair the new app. The same applies to the debug variants, whose package IDs end in `.debug`.
 
-Jeśli lista serwerów jest pusta podczas wyszukiwania, sprawdź dostęp do sieci lokalnej w Androidzie oraz stan Avahi i Veylthread na Pi. Serwer nasłuchujący wyłącznie na `127.0.0.1` obsługuje połączenia lokalne, np. przez przekierowanie ADB. Automatyczne wykrywanie wymaga nasłuchu i ogłoszenia DNS-SD na wspólnej sieci. Jeśli kod się nie pojawia, zaloguj się na konto pulpitu użyte podczas instalacji i ponów żądanie w aplikacji. Sesja tego konta musi udostępniać usługę powiadomień `org.freedesktop.Notifications`. Na pulpicie Wayland z Labwc możesz użyć pakietu `mako-notifier`, jeśli w sesji brakuje działającej usługi powiadomień.
+If the server list stays empty while discovery runs, check Android's local network permission and the status of Avahi and Veylthread on the Pi. A server bound to `127.0.0.1` accepts local connections, including through ADB port forwarding. Automatic discovery needs a listening address and a DNS-SD advertisement on the shared network.
+
+If the code does not appear, sign in to the desktop account used during installation and request another code from the app. That session must provide the `org.freedesktop.Notifications` service. On a Wayland desktop running Labwc, you can use `mako-notifier` if no notification service is running.
 
 ```sh
 systemctl status avahi-daemon veylthread
@@ -50,4 +52,4 @@ journalctl -u veylthread -b --no-pager
 ls -l /dev/uinput
 ```
 
-Port lub adres nasłuchu możesz zmienić w `/etc/veylthread/listen.conf`. Wpis `VEYLTHREAD_LISTEN=192.168.1.25:47717` ograniczy nasłuch do wskazanego adresu. Wczytaj zmianę przez `sudo systemctl restart veylthread`. Aby unieważnić wszystkie parowania, zatrzymaj usługę, przenieś `/etc/veylthread/server.json` do prywatnej kopii i ponownie uruchom instalator. Następnie sparuj telefon z nową tożsamością serwera.
+You can change the listening address or port in `/etc/veylthread/listen.conf`. Setting `VEYLTHREAD_LISTEN=192.168.1.25:47717` makes the server listen only on that address and port. Run `sudo systemctl restart veylthread` to apply the change. To invalidate all pairings, stop the service, move `/etc/veylthread/server.json` to a private backup location, and run the installer again. Pair the phone with the new server identity.

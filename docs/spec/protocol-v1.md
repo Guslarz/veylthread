@@ -1,84 +1,88 @@
-# Protokół v1
+# Protocol v1
 
-[Zgłoszenie #6](https://github.com/Guslarz/veylthread/issues/6)
+The protocol uses TLS 1.3 over TCP, with port 47717 as the default.
 
-## Wykrywanie i parowanie
+## Discovery and pairing
 
-Serwer ogłasza w sieci lokalnej usługę DNS-SD `_veylthread._tcp.local.` z nazwą hosta, portem TCP (domyślnie 47717) i rekordem TXT `id` zawierającym SHA-256 certyfikatu DER w Base64 URL-safe bez dopełnienia. Android automatycznie wykrywa usługi na pierwszym planie, prezentuje listę serwerów i używa aktualnego adresu wybranej usługi. Zapisane parowanie jest związane z tożsamością serwera, więc zmiana adresu lub portu nie wymaga kodu.
+[Issue #6](https://github.com/Guslarz/veylthread/issues/6)
 
-Równolegle do DNS-SD aplikacja sprawdza adres i port ostatniego udanego połączenia. W przypadku starszego parowania z ręcznie zapisanym adresem IP bez portu używa portu 47717. Pokazuje serwer na liście po krótkim sprawdzeniu certyfikatu przez TLS. Podczas sprawdzania aplikacja nie wysyła tokenu ani żądania kodu. Wynik DNS-SD dla tej samej tożsamości zastępuje zapamiętany adres.
+The server advertises the local DNS-SD service `_veylthread._tcp.local.` with its hostname, TCP port, and an `id` TXT record containing the SHA-256 fingerprint of its DER-encoded certificate in unpadded URL-safe Base64. The Android app discovers services in the foreground, lists them, and uses the selected service's current address. Pairing is tied to the server's identity, so address and port changes require no new code.
 
-Po wykryciu nieznanej tożsamości aplikacja wysyła `pair_probe` przez TLS 1.3. Serwer przyjmuje żądania parowania od klientów na lokalnym łączu i wyświetla sześciocyfrowy kod w systemowym powiadomieniu pulpitu, o ile nie ma już aktywnego kodu. Każdy kod obowiązuje przez 60 sekund od wygenerowania, dopuszcza do pięciu rozpoczętych prób i pozwala zapisać maksymalnie jedno parowanie. Aplikacja umożliwia ponowienie żądania kodu. Przy braku sesji pulpitu lub błędzie powiadomienia serwer odsyła `notification`.
+While DNS-SD discovery runs, the app checks the last successfully used address and port. For an older pairing with a manually saved IP address and no port, it uses port 47717. The app lists the saved server after verifying its certificate in a brief TLS handshake. This check exchanges only TLS handshake data. A DNS-SD result for the same identity supersedes the saved endpoint.
 
-Aplikacja używa kodu jako hasła w [SPAKE2-edwards25519-SHA256-HKDF-HMAC](https://www.rfc-editor.org/rfc/rfc9382.html). Role A i B identyfikują odpowiednio ciągi UTF-8 `veylthread-client` i `veylthread-server`. Strony wyprowadzają skalar hasła jako `SHA512(kod ASCII) mod p`, interpretując skrót jako liczbę little-endian, gdzie `p` jest rzędem podgrupy Edwards25519. Dane AAD to 32 bajty skrótu certyfikatu faktycznie użytego w TLS. Aplikacja wysyła token dopiero po weryfikacji potwierdzenia serwera. Serwer zapisuje wyłącznie SHA-256 losowego, 24-bajtowego tokenu klienta. Aplikacja zapisuje token zaszyfrowany kluczem Android Keystore i sprawdza pin certyfikatu przy późniejszych połączeniach. Zapis tokenu na serwerze i zużycie kodu następują pod tą samą blokadą. Wymiana certyfikatu unieważnia parowania.
+When the app discovers an unknown server identity, it sends `pair_probe` over TLS 1.3. The server accepts pairing requests from clients on the local link and displays a six-digit code in a desktop notification if there is no active code. Each code expires 60 seconds after generation, allows up to five started attempts, and can authorize one pairing. The app can request a code again. If the desktop session is unavailable or the notification fails, the server returns `notification`.
 
-Serwer zachowuje obsługę tokenu v1 z konfiguracji na potrzeby starszych klientów. Zaktualizowana aplikacja przenosi własne istniejące parowanie, kiedy wykryje usługę z tym samym skrótem certyfikatu. Stary kod administracyjny ma 75 znaków Base64 URL-safe bez dopełnienia i zawiera skrót certyfikatu oraz 24-bajtowy token.
+The app uses the code as the password for [SPAKE2-edwards25519-SHA256-HKDF-HMAC](https://www.rfc-editor.org/rfc/rfc9382.html). Roles A and B use the UTF-8 identifiers `veylthread-client` and `veylthread-server`, respectively. Both sides derive the password scalar as `SHA512(ASCII code) mod p`, interpreting the digest as a little-endian integer. Here `p` is the order of the Edwards25519 prime-order subgroup. The associated data is the 32-byte fingerprint of the certificate presented in the TLS handshake.
 
-Komunikat to obiekt JSON w UTF-8 zakończony LF, maksymalnie 4096 bajtów razem z LF. Pola binarne używają Base64 URL-safe bez dopełnienia. Nazwy klawiszy są niezależne od platformy. Wartości są następujące.
+The app sends its token only after verifying the server's confirmation. The server stores only the SHA-256 hash of the client's random 24-byte token. The app encrypts the token with a key from Android Keystore and pins the server certificate on later connections. The server records the token and consumes the code under the same lock. Replacing the server certificate invalidates saved pairings.
 
-| Kierunek | Typ | Pola |
+The server continues to accept the v1 token from its configuration for older clients. The updated app migrates an existing pairing when it discovers a server with the same certificate fingerprint. The legacy administrator code consists of 75 characters of unpadded URL-safe Base64 and contains the certificate fingerprint followed by the 24-byte token.
+
+Each message is a UTF-8 JSON object terminated by an LF. The maximum message size is 4096 bytes including the LF. Binary fields use unpadded URL-safe Base64. Key names are platform-independent.
+
+| Direction | Type | Fields |
 |---|---|---|
-| Klient → serwer, pierwszy komunikat | `pair_probe` | `version: 1` |
-| Serwer → klient | `pair_pending` | `version: 1`, potwierdza dostępność kodu i kończy połączenie |
-| Klient → serwer, pierwszy komunikat | `pair` | `version: 1`, `point` to punkt A w formacie skompresowanym Ed25519 |
-| Serwer → klient | `pair_challenge` | `version: 1`, `point` to punkt B, `proof` to MAC strony B |
-| Klient → serwer | `pair_confirm` | `version: 1`, `proof` to MAC strony A, `token` to 24 losowe bajty |
-| Serwer → klient | `paired` | `version: 1`, potwierdza trwały zapis parowania |
-| Klient → serwer, pierwszy komunikat lub po `paired` | `hello` | `version: 1`, `token` to poświadczenie klienta |
-| Serwer → klient | `ready` | `version: 1`. Opcjonalne `chords: true` oznacza obsługę `chord`. |
-| Serwer → klient | `error` | `reason` to `auth`, `busy`, `protocol`, `input`, `pair_expired`, `pair_attempts`, `notification` lub `pairing`. Kończy sesję. |
-| Klient → serwer | `move` | `x` i `y`, względne liczby całkowite od −127 do 127 |
-| Klient → serwer | `scroll` | `y`, liczba skoków od −10 do 10. Dodatnia przewija w górę. |
-| Klient → serwer | `button` | `button` to `left` lub `right`. `action` to `down`, `up` lub `tap`. |
-| Klient → serwer | `key` | `key` to `a`–`z`, `escape`, `tab`, `enter`, `backspace`, `delete`, `space`, `left`, `right`, `up`, `down`. Opcjonalne `mods` zawiera `ctrl`, `alt` lub `shift`. |
-| Klient → serwer | `chord` | `keys` to niepusta tablica różnych nazw klawiszy z listy poniżej. Klient wysyła ją po otrzymaniu `chords: true`. |
-| Klient → serwer | `text` | `text` zawiera od 1 do 64 znaków ze zbioru opisanego w specyfikacji MVP |
-| Klient → serwer | `ping` | Brak dodatkowych pól |
-| Serwer → klient | `pong` | Brak dodatkowych pól |
+| Client → server, first message | `pair_probe` | `version: 1`. |
+| Server → client | `pair_pending` | `version: 1`. Confirms that a code is available and ends the connection. |
+| Client → server, first message | `pair` | `version: 1`. `point` is point A in compressed Ed25519 format. |
+| Server → client | `pair_challenge` | `version: 1`. `point` is point B and `proof` is the MAC for role B. |
+| Client → server | `pair_confirm` | `version: 1`. `proof` is the MAC for role A and `token` is a random 24-byte credential. |
+| Server → client | `paired` | `version: 1`. Confirms that the server saved the pairing. |
+| Client → server, first message or after `paired` | `hello` | `version: 1`. `token` is the client's credential. |
+| Server → client | `ready` | `version: 1`. The optional `chords: true` field indicates support for `chord`. |
+| Server → client | `error` | `reason` is `auth`, `busy`, `protocol`, `input`, `pair_expired`, `pair_attempts`, `notification`, or `pairing`. Ends the session. |
+| Client → server | `move` | `x` and `y` are relative integers from −127 to 127. |
+| Client → server | `scroll` | `y` is the number of steps from −10 to 10. Positive values scroll up. |
+| Client → server | `button` | `button` is `left` or `right`. `action` is `down`, `up`, or `tap`. |
+| Client → server | `key` | `key` is `a`–`z`, `escape`, `tab`, `enter`, `backspace`, `delete`, `space`, `left`, `right`, `up`, or `down`. Optional `mods` may contain `ctrl`, `alt`, or `shift`. |
+| Client → server | `chord` | `keys` is a nonempty array of distinct [key names](#key-combinations). The client sends this message only after receiving `chords: true`. |
+| Client → server | `text` | `text` contains 1 to 64 characters from the set described in the [MVP specification](mvp.md#behavior). |
+| Client → server | `ping` | No additional fields. |
+| Server → client | `pong` | No additional fields. |
 
-Po `ready` klient co 3 sekundy wysyła `ping`. Każda strona zamyka połączenie po 12 sekundach bez odbioru. Serwer zwalnia przytrzymane przyciski przed przyjęciem nowej sesji. Zdarzenie `key` naciska i zwalnia klawisz oraz modyfikatory w ramach jednego komunikatu.
+After receiving `ready`, the client sends a `ping` every 3 seconds. Each side closes the connection after 12 seconds without receiving a message. The server releases held buttons before accepting a new session. A `key` message presses and releases the key and its modifiers in a single event.
 
-## Stan wyszukiwania w aplikacji Android
+## Search status in the Android app
 
-[Zgłoszenie #11](https://github.com/Guslarz/veylthread/issues/11)
+[Issue #11](https://github.com/Guslarz/veylthread/issues/11)
 
-Ekran połączenia pokazuje uruchamianie, aktywne wyszukiwanie i zatrzymywanie wraz ze wskaźnikiem postępu. Po potwierdzeniu zatrzymania wskaźnik znika, a aplikacja pokazuje przycisk ponownego wyszukiwania. Błąd Androida lub brak uprawnienia ma odrębny komunikat. Użytkownik może zatrzymać wyszukiwanie i nadal wybrać znaleziony serwer. Aktywne wyszukiwanie dodaje wyniki bez blokowania listy. Po przejściu aplikacji w tło wyszukiwanie jest zatrzymywane. Po powrocie aplikacja uruchamia je ponownie, jeśli dostęp do sieci lokalnej jest dozwolony.
+The connection screen shows a progress indicator while discovery starts, runs, or stops. Once Android confirms that discovery has stopped, the indicator disappears and the app offers to start again. Search errors and missing permissions have distinct messages. Users can select servers as results arrive and after manually stopping the search. Discovery stops when the app goes to the background and starts again when the app returns to the foreground with local network permission.
 
-### Kryteria odbioru zgłoszenia #11
+### Acceptance criteria for issue #11
 
-- Otwórz ekran połączenia w sieci bez serwera. Po uruchomieniu wyszukiwania nadal widać wskaźnik i opis stanu.
-- Wybierz **Stop search**. Po potwierdzeniu przez system widać **Search stopped** i **Find servers**. Wybierz **Find servers** i zaczekaj na powrót wskaźnika. Wykryte serwery dają się wybrać podczas trwania wyszukiwania i po jego ręcznym zatrzymaniu.
-- Cofnij dostęp do sieci lokalnej na Androidzie 17. Ekran informuje o braku uprawnienia i nie pokazuje aktywnego wyszukiwania.
+- Open the connection screen on a network without a server. Verify that the progress indicator and search status remain visible while discovery runs.
+- Tap **Stop search**. After Android confirms that discovery has stopped, verify that **Search stopped** and **Find servers** appear. Tap **Find servers** and verify that the progress indicator returns. Discovered servers remain selectable while the search runs and after stopping it manually.
+- On Android 17, revoke local network permission. Verify that the screen reports the missing permission and does not indicate that a search is running.
 
-## Kombinacje klawiszy
+## Key combinations
 
-`chord` przyjmuje nazwy z komunikatu `key` oraz następujące klawisze.
+The `chord` message accepts the key names supported by `key` and the following additional keys.
 
-- Cyfry `0`–`9`, klawisze funkcyjne `f1`–`f12`.
-- Klawisze interpunkcyjne `grave`, `minus`, `equal`, `leftbracket`, `rightbracket`, `backslash`, `semicolon`, `apostrophe`, `comma`, `period`, `slash`.
-- Modyfikatory `ctrl`, `shift`, `alt`, `meta`, `rightctrl`, `rightshift`, `altgr`, `rightmeta`.
-- Pozostałe klawisze `capslock`, `insert`, `home`, `end`, `pageup`, `pagedown`, `printscreen`, `scrolllock`, `pause`, `menu`.
+- Digits `0`–`9` and function keys `f1`–`f12`.
+- Punctuation keys `grave`, `minus`, `equal`, `leftbracket`, `rightbracket`, `backslash`, `semicolon`, `apostrophe`, `comma`, `period`, and `slash`.
+- Modifier keys `ctrl`, `shift`, `alt`, `meta`, `rightctrl`, `rightshift`, `altgr`, and `rightmeta`.
+- Other keys `capslock`, `insert`, `home`, `end`, `pageup`, `pagedown`, `printscreen`, `scrolllock`, `pause`, and `menu`.
 
-Serwer sprawdza całą tablicę przed wysłaniem zdarzeń do urządzenia wejścia. Pusta tablica, powtórzenie lub nieznana nazwa powodują błąd `protocol`. Serwer naciska najpierw modyfikatory, potem pozostałe wybrane klawisze w kolejności z tablicy. Wszystkie naciśnięcia trafiają do jednej ramki wejścia. Następna ramka zwalnia wszystkie klawisze w odwrotnej kolejności. Komunikaty `key` i `text` zachowują dotychczasowe formaty.
+The server validates the entire array before sending any events to the input device. An empty array, a duplicate, or an unknown key name causes a `protocol` error. The server presses the modifiers first, then the remaining keys in array order. It sends all presses in one input frame and releases all keys in reverse order in the next frame. The `key` and `text` message formats are unchanged.
 
-## Tryby Keyboard w aplikacji Android
+## Android Keyboard modes
 
-- **Live** otwiera klawiaturę systemową po wejściu w tryb przy aktywnym połączeniu. Na Pi od razu pojawiają się obsługiwane znaki, także podczas składania słowa przez IME. Na telefonie widać tylko klawiaturę i przyciski sterowania. Po schowaniu klawiatury systemowej przycisk **Show keyboard** otwiera ją ponownie. Zmiany w końcówce wpisywanego tekstu są przekazywane za pomocą Backspace i dopisania zmienionej części. Obowiązuje zakres znaków z MVP. Dostępne pozostają przyciski klawiszy i przełączniki modyfikatorów znane z pierwszej wersji.
-- **Shortcuts** wyświetla zapisane lokalnie kombinacje w kolejności ustalonej przez użytkownika. Można je uruchomić, usunąć, przesunąć o jedno miejsce do góry lub w dół oraz przejść do dodawania przez **Add shortcut**. Lista i kolejność są zachowywane po ponownym uruchomieniu aplikacji.
-- **Manual** żąda orientacji poziomej i pokazuje pełny blok QWERTY z cyframi, interpunkcją, klawiszami funkcyjnymi, modyfikatorami, strzałkami i nawigacją. Po wyjściu z trybu aplikacja wraca do domyślnej orientacji systemowej. Gdy system zachowuje bieżącą orientację okna, klawiatura pozostaje dostępna w przewijanym widoku. Dotyczy to m.in. [dużych ekranów w Androidzie 17](https://developer.android.com/develop/adaptive-apps/guides/app-orientation-aspect-ratio-resizability). Stuknięcie przełącza zaznaczenie klawisza. **Send** wysyła zaznaczone klawisze w jednym `chord`. **Save** dopisuje kombinację na końcu listy skrótów, jeśli jeszcze jej tam nie ma. Obie akcje wymagają co najmniej jednego klawisza i zachowują zaznaczenie.
-- Do wysyłania kombinacji potrzebne jest aktywne połączenie z serwerem obsługującym `chord`. W przeciwnym razie można przygotowywać i porządkować skróty. Zmiana trybu i obrót wywołany przez Manual nie zrywają połączenia.
+- **Live** opens the Android system keyboard when the user enters the mode with an active connection. Supported characters appear on the Pi immediately, including while the input method editor (IME) composes a word. The phone shows the keyboard and controls. After dismissing the system keyboard, the user can reopen it with **Show keyboard**. The app sends edits at the end of the text as Backspace events followed by the replacement text. Live uses the [MVP character set](mvp.md#behavior) and retains the original key buttons and modifier toggles.
+- **Shortcuts** shows locally saved key combinations in the user's chosen order. Users can run or remove shortcuts, move them up or down one place, or select **Add shortcut** to create one. The list and its order persist across app restarts.
+- **Manual** requests landscape orientation and shows a full QWERTY keyboard with digits, punctuation, function keys, modifiers, arrow keys, and navigation keys. Leaving the mode restores the system's default orientation. If the system keeps the current window orientation, as it can on [large screens running Android 17](https://developer.android.com/develop/adaptive-apps/guides/app-orientation-aspect-ratio-resizability), the keyboard remains available in a scrollable view. Tapping a key toggles its selection. **Send** sends the selected keys in a single `chord`. **Save** adds the combination to the end of the shortcut list if it is new. Both actions require at least one key and preserve the selection.
+- Sending key combinations requires an active connection to a server that supports `chord`. Creating and organizing shortcuts is available without that connection. Switching modes and rotating the screen when entering Manual preserve the active connection.
 
-### Kryteria odbioru
+### Acceptance criteria
 
-1. Połącz Androida z Pi, ustaw fokus w edytorze na Pi i wybierz **Keyboard → Live**. Klawiatura Androida otwiera się automatycznie. Wpisz `Zażółć gęślą jaźń! 123` i usuń znak. Sprawdź, że zmiany widać od razu na Pi, a na telefonie są widoczne klawiatura i przyciski sterowania. Schowaj klawiaturę gestem Wstecz, otwórz ją przyciskiem **Show keyboard** i sprawdź dalsze pisanie. Powtórz z IME składającym wyraz i sprawdź korektę końcówki oraz brak powielenia po zatwierdzeniu.
-2. Przejdź do **Manual** na telefonie trzymanym pionowo. Sprawdź obrót, zaznacz Ctrl i A, naciśnij **Send** i sprawdź zaznaczenie całego tekstu w edytorze. Sprawdź też kombinację dwóch zwykłych klawiszy za pomocą podglądu zdarzeń wejścia na Pi. Oba zdarzenia naciśnięcia mają poprzedzać pierwsze zwolnienie.
-3. Zapisz Ctrl+A przez **Save**. W **Shortcuts** dodaj inną kombinację przez **Add shortcut**, przesuń ją przed Ctrl+A i uruchom Ctrl+A z listy. Uruchom ponownie aplikację, sprawdź kolejność, usuń jeden skrót i sprawdź aktualną listę po kolejnym uruchomieniu.
-4. Przełącz się z Manual na Shortcuts, a następnie z Manual na Touchpad. Sprawdź powrót domyślnej orientacji i możliwość dalszego sterowania bez ponownego łączenia. Z serwerem sprzed zmiany sprawdź Live oraz dostępność zapisu i porządkowania skrótów przy wyłączonej wysyłce kombinacji.
+1. Connect the phone to the Pi, focus a text editor on the Pi, and select **Keyboard → Live**. Verify that the Android keyboard opens automatically. Type `Zażółć gęślą jaźń! 123` and delete a character. Verify that edits appear immediately on the Pi and that the phone shows the keyboard and controls. Dismiss the keyboard with the Back gesture, reopen it with **Show keyboard**, and continue typing. Repeat with an IME that composes words. Verify that corrections at the end of the text appear on the Pi and that committing the word does not duplicate it.
+2. Hold the phone in portrait and switch to **Manual**. Verify that the screen rotates. Select **Ctrl** and **A**, tap **Send**, and verify that the editor selects all text. Use an input event viewer on the Pi to check a combination of two regular keys. Both key presses must precede the first key release.
+3. Save Ctrl+A with **Save**. In **Shortcuts**, create another combination with **Add shortcut**, move it above Ctrl+A, and run Ctrl+A from the list. Restart the app and check the order. Remove one shortcut, restart the app again, and check the updated list.
+4. Switch from **Manual** to **Shortcuts**, then from **Manual** to **Touchpad**. Verify that the default orientation returns and remote control continues without reconnecting. With an older server, verify that Live works and that users can save and organize shortcuts while sending combinations is disabled.
 
-## Kryteria odbioru zgłoszenia #6
+## Acceptance criteria for issue #6
 
-- Na wspólnej sieci otwórz aplikację i wybierz Pi z listy bez wpisywania adresu ani portu. Wykrycie niesparowanego serwera wyświetla na pulpicie Pi powiadomienie z sześcioma cyframi, również gdy kod zaczyna się zerem.
-- Spróbuj podać zły kod, poczekaj ponad minutę i spróbuj ponownie. Obie próby są odrzucane. Poproś o nowy kod i sparuj urządzenia. Drugi telefon nie może użyć raz wykorzystanego kodu.
-- Uruchom ponownie aplikację i usługę, a następnie zmień w sieci adres lub port Pi. Wybierz serwer z listy i użyj touchpada bez wpisywania kodu. Telefon nie wysyła zapisanego tokenu do serwera z innym certyfikatem.
-- Sprawdź równoczesne próby z tym samym kodem i potwierdzenia obliczone dla innego certyfikatu. Co najwyżej jedna próba zapisuje token. Potwierdzenia powiązane z innym certyfikatem kończą się błędem.
-- Po udanym połączeniu uruchom ponownie aplikację z opóźnionymi odpowiedziami DNS-SD. Zapisany serwer jest dostępny po sprawdzeniu certyfikatu. Zmień jego port lub zastąp go serwerem z innym certyfikatem pod starym adresem. Stary adres nie daje wpisu na liście, a odpowiedź DNS-SD właściwego serwera pozwala połączyć się bez ponownego parowania.
+- On a shared local network, open the app and select the Pi from the list without entering its address or port. Discovering an unpaired server displays a desktop notification with six digits, including any leading zero.
+- Try an incorrect code, then wait more than one minute and try the correct code. Both attempts fail. Request a fresh code and pair the devices. A second phone cannot reuse a consumed code.
+- Restart the app and server, then change the Pi's network address or the server port. Select the server and use the touchpad without entering a code. The app never sends the saved token to a server presenting a different certificate.
+- Try concurrent pairings with the same code and confirmations calculated for a different certificate. At most one concurrent attempt saves its token. Confirmations bound to the wrong certificate fail.
+- After connecting successfully, restart the app while DNS-SD responses are delayed. Verify that the saved server appears after its certificate is checked. Change the server port or put a server with a different certificate at its old address. The stale endpoint produces no result, and the correct server's DNS-SD response allows the app to connect without pairing again.

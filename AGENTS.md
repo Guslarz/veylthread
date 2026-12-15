@@ -1,7 +1,7 @@
-# Praca nad Veylthread
+# Working on Veylthread
 
-- Pracuj w osobnym worktree na osobnej gałęzi. Zmiany bezpośrednio na `master` wymagają wyraźnej prośby użytkownika.
-- W lokalnym układzie z `.bare` twórz worktree w katalogu obok `.bare`. Zweryfikuj ścieżkę i gałąź przed edycją. W Herdr korzystaj z procedury przełączania worktree obowiązującej w bieżącej sesji.
-- Osobna, wyraźna zgoda użytkownika jest wymagana przed każdym utworzeniem lub zmianą commita, w tym przez `--amend`. Wiadomości commitów nie zawierają wzmianek o agentach AI ani adnotacji przypisujących im autorstwo.
-- Zgłoszenie GitHub Issues zapisuje problem lub oczekiwany efekt. Odpowiednia specyfikacja i kryteria odbioru powstają na etapie pracy nad nim. Opis procesu znajduje się w [CONTRIBUTING.md](CONTRIBUTING.md).
-- Przy zmianie klienta lub serwera sprawdź kontrakt w [docs/spec/protocol-v1.md](docs/spec/protocol-v1.md).
+- Work in a separate worktree on a separate branch. Changes directly on `master` require an explicit user request.
+- In a local layout with a `.bare` clone, create worktrees alongside `.bare`. Verify the path and branch before editing. In Herdr, follow the worktree switching procedure for the current session.
+- Obtain separate, explicit user approval before creating or changing any commit, including with `--amend`. Omit references to AI agents and trailers crediting them in commit messages.
+- A GitHub issue records a problem or desired outcome. Write the relevant specification and acceptance criteria when work begins. See [CONTRIBUTING.md](CONTRIBUTING.md) for the process.
+- When changing the client or server, check the contract in [docs/spec/protocol-v1.md](docs/spec/protocol-v1.md).
