@@ -36,7 +36,9 @@ Find the debug APK in `android/app/build/outputs/apk/debug/` and the server arch
    base64 -w0 veylthread-release.p12 | gh secret set ANDROID_KEYSTORE_BASE64
    ```
 
-4. Push a `vMAJOR.MINOR.PATCH` tag pointing to a commit on `master`. The tag sets the version for both the client and the server. The Android version code is `MAJOR * 1000000 + MINOR * 1000 + PATCH + 1`. The [version.sh](scripts/version.sh) script enforces the format and range.
-5. GitHub Actions runs `verify`, signs the APK, builds the ARM64 and ARMv7 server archives, generates checksums, and publishes the files to GHCR and GitHub Releases. The workflow token needs the `packages: write` permission. For public distribution, change the GHCR package visibility after the first publication. Package visibility is set independently of repository visibility.
+4. In **Actions → Release → Run workflow**, select the `master` branch and set `bump` to `patch`, `minor` (the default), or `major`. The workflow increments the highest valid version tag in the repository. If there are no version tags, it starts at `v0.0.0`, so the default produces `v0.1.0`.
+5. GitHub Actions runs `verify`, signs the APK, builds the ARM64 and ARMv7 server archives, and generates checksums. After the build succeeds, it creates the new tag and publishes the files to GHCR and GitHub Releases. The workflow token needs the `packages: write` permission. For public distribution, change the GHCR package visibility after the first publication. Package visibility is set independently of repository visibility.
+
+The tag sets the version for both the client and the server. The Android version code is `MAJOR * 1000000 + MINOR * 1000 + PATCH + 1`. The [version.sh](scripts/version.sh) script enforces the format and range.
 
 Keep using the same signing key for future updates. After the first release, test installation. After the next release, test upgrading on the phone and, if the package is intended to be public, downloading from GHCR without signing in.

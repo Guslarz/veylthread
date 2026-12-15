@@ -27,12 +27,17 @@ The pairing code grants remote input access. Transfer it directly to the phone a
 1. Open the APK on your phone. If prompted, allow the app you used to open it, such as Files, to install from that source. If the device installer restricts installation from files, enable USB debugging and use `adb install path/to/app.apk`.
 2. In Veylthread, enter the Pi's address from the `hostname -I` output and paste the pairing code. Tap **Connect**. Grant local network permission if prompted.
 3. On the **Touchpad** screen, swipe to move the pointer, tap with one or two fingers to click, and swipe with two fingers to scroll. To drag, hold a finger down before moving it.
-4. On the **Keyboard** screen, tap the text field. The app sends letters, numbers, basic punctuation, and Polish characters to the active field on the Pi. To send Ctrl+A, for example, select **Ctrl** and type `a`. The modifier clears after a key press or shortcut.
+4. On the **Keyboard** screen, choose a mode.
+   - **Live** opens the Android keyboard. As you type, characters appear in the active field on the Pi. If you dismiss the keyboard, tap **Show keyboard** to reopen it.
+   - **Manual** opens a QWERTY keyboard in landscape. Select keys such as **Ctrl** and **A**, then tap **Send** to press them together on the Pi or **Save** to store the combination.
+   - **Shortcuts** lists saved shortcuts. Tap a shortcut to run it. **Add shortcut** opens the keyboard so you can select keys. Use **Move up**, **Move down**, and **Remove** to manage the list.
 5. When you return to the app, tap **Connect** to resume control. If the Pi's address changed, open **Connection** and enter the new address and the pairing code.
 
 ## Updates and troubleshooting
 
-Run the installer from the new server archive. It preserves the server identity in `/etc/veylthread/server.json`. On the phone, open the new APK signed with the same key. The app stores pairing information locally.
+Update the server to send key combinations from **Manual** and **Shortcuts**. Run the installer from the new server archive. It preserves the server identity in `/etc/veylthread/server.json`. On the phone, open the new APK signed with the same key. The app stores pairing information locally.
+
+If you have the older client with package ID `io.veylthread.android`, Android installs `com.guslarz.veylthread` as a separate app. Enter the Pi's address and paste the existing pairing code in the new app. The same applies to the debug variants, whose package IDs end in `.debug`.
 
 If the client reports that it cannot connect, check the address, Android's local network permission, and the service status on the Pi.
 
