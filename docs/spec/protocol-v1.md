@@ -1,20 +1,20 @@
-# Protokół v1
+# Protocol v1
 
-TCP na porcie 47717 z TLS 1.3. Kod parowania to 75 znaków Base64 URL-safe bez dopełnienia. Dekoduje się do 32 bajtów SHA-256 certyfikatu DER i 24 losowych bajtów sekretu. Klient sprawdza certyfikat w trakcie handshake i dopiero potem wysyła sekret. Regeneracja konfiguracji Pi unieważnia kod i zapisane parowania.
+The protocol uses TCP port 47717 with TLS 1.3. The pairing code is 75 characters of unpadded URL-safe Base64. It decodes to the 32-byte SHA-256 fingerprint of the DER-encoded certificate followed by a 24-byte random secret. The client verifies the certificate during the handshake before sending the secret. Regenerating the Pi configuration invalidates the pairing code and saved pairings.
 
-Komunikat to obiekt JSON w UTF-8 zakończony LF, maksymalnie 4096 bajtów razem z LF. Nazwy klawiszy są niezależne od platformy. Wartości są następujące.
+Each message is a UTF-8 JSON object terminated by an LF. The maximum message size is 4096 bytes including the LF. Key names are platform-independent.
 
-| Kierunek | Typ | Pola |
+| Direction | Type | Fields |
 |---|---|---|
-| Klient → serwer, pierwszy komunikat | `hello` | `version: 1`, `token` to ostatnie 24 bajty kodu, w Base64 URL-safe bez dopełnienia |
-| Serwer → klient | `ready` | `version: 1` |
-| Serwer → klient | `error` | `reason` to `auth`, `busy`, `protocol` lub `input`. Kończy sesję. |
-| Klient → serwer | `move` | `x` i `y`, względne liczby całkowite od −127 do 127 |
-| Klient → serwer | `scroll` | `y`, liczba skoków od −10 do 10. Dodatnia przewija w górę. |
-| Klient → serwer | `button` | `button` to `left` lub `right`. `action` to `down`, `up` lub `tap`. |
-| Klient → serwer | `key` | `key` to `a`–`z`, `escape`, `tab`, `enter`, `backspace`, `delete`, `space`, `left`, `right`, `up`, `down`. Opcjonalne `mods` zawiera `ctrl`, `alt` lub `shift`. |
-| Klient → serwer | `text` | `text` zawiera od 1 do 64 znaków ze zbioru opisanego w specyfikacji MVP |
-| Klient → serwer | `ping` | Brak dodatkowych pól |
-| Serwer → klient | `pong` | Brak dodatkowych pól |
+| Client → server, first message | `hello` | `version: 1`. The `token` is the final 24 bytes of the decoded pairing code, encoded as unpadded URL-safe Base64. |
+| Server → client | `ready` | `version: 1` |
+| Server → client | `error` | `reason` is `auth`, `busy`, `protocol`, or `input`. Ends the session. |
+| Client → server | `move` | `x` and `y` are relative integers from −127 to 127. |
+| Client → server | `scroll` | `y` is the number of steps from −10 to 10. Positive values scroll up. |
+| Client → server | `button` | `button` is `left` or `right`. `action` is `down`, `up`, or `tap`. |
+| Client → server | `key` | `key` is `a`–`z`, `escape`, `tab`, `enter`, `backspace`, `delete`, `space`, `left`, `right`, `up`, or `down`. Optional `mods` may contain `ctrl`, `alt`, or `shift`. |
+| Client → server | `text` | `text` contains 1 to 64 characters from the set described in the [MVP specification](mvp.md#behavior). |
+| Client → server | `ping` | No additional fields. |
+| Server → client | `pong` | No additional fields. |
 
-Po `ready` klient co 3 sekundy wysyła `ping`. Każda strona zamyka połączenie po 12 sekundach bez odbioru. Serwer zwalnia przytrzymane przyciski przed przyjęciem nowej sesji. Zdarzenie `key` naciska i zwalnia klawisz oraz modyfikatory w ramach jednego komunikatu.
+After receiving `ready`, the client sends a `ping` every 3 seconds. Each side closes the connection after 12 seconds without receiving a message. The server releases held buttons before accepting a new session. A `key` message presses and releases the key and its modifiers in a single event.

@@ -1,21 +1,21 @@
-# Pierwsza wersja Veylthread
+# First Veylthread release
 
-Telefon z Androidem steruje pulpitem Raspberry Pi w tej samej sieci IP. Konfiguracja odbiorowa to Raspberry Pi 5 z Raspberry Pi OS Desktop oraz Android 17.
+An Android phone controls a Raspberry Pi desktop on the same IP network. The acceptance test setup uses a Raspberry Pi 5 running Raspberry Pi OS Desktop and a phone running Android 17.
 
-## Zachowanie
+## Behavior
 
-- Użytkownik podaje adres IP lub nazwę hosta oraz kod skopiowany z Pi. Telefon weryfikuje tożsamość serwera i pamięta konfigurację po udanym parowaniu. Serwer przyjmuje jedną aktywną sesję.
-- Touchpad przesuwa kursor. Stuknięcie jednym palcem klika lewym przyciskiem, dwoma palcami prawym. Przesunięcie dwoma palcami przewija pionowo. Przytrzymanie palca przed ruchem rozpoczyna przeciąganie do chwili puszczenia.
-- Klawiatura korzysta z klawiatury systemowej z dodatkowym paskiem klawiszy i przełączalnymi modyfikatorami. Na Pi wybiera się układ **Polish** (XKB `pl`, domyślny wariant). Zakres tekstu to drukowalne ASCII, polskie litery, nowa linia i tabulator. Znaki spoza zakresu sygnalizuje telefon.
-- Zerwanie połączenia, uśpienie aplikacji lub przełączenie ekranu podczas przeciągania zwalnia przytrzymane przyciski. Po rozłączeniu przycisk „Połącz” korzysta z zapamiętanej konfiguracji.
-- Serwer uruchamia się jako dedykowany użytkownik systemowy i korzysta z wirtualnego urządzenia wejścia. Instalacja obejmuje usługę systemd, regułę udev i skrypt ustawiający uprawnienia.
+- The user enters an IP address or hostname and a code copied from the Pi. The phone verifies the server's identity and saves the configuration after successful pairing. The server accepts one active session at a time.
+- The touchpad moves the pointer. A one-finger tap clicks the left button and a two-finger tap clicks the right button. A two-finger swipe scrolls vertically. Holding one finger down before moving starts a drag that ends when the finger is lifted.
+- The keyboard uses the system keyboard with an extra key bar and toggleable modifiers. On the Pi, select the **Polish** layout (XKB `pl`, default variant). Supported text includes printable ASCII, Polish letters, newlines, and tabs. The phone flags unsupported characters.
+- Losing the connection, putting the app to sleep, or switching screens during a drag releases held buttons. After a disconnect, **Connect** uses the saved configuration.
+- The server runs as a dedicated system user and uses a virtual input device. Installation includes a systemd service, a udev rule, and a script that sets permissions.
 
-## Kryteria odbioru
+## Acceptance criteria
 
-1. Sparuj telefon z Pi. Zmieniony odcisk certyfikatu lub sekret powoduje odrzucenie połączenia. Drugie połączenie z poprawnym kodem zgłasza zajętą sesję.
-2. Przetestuj wszystkie gesty na pulpicie. Zerwij połączenie w trakcie przeciągania i sprawdź, czy połączenie można wznowić bez zablokowanego przycisku.
-3. W edytorze wpisz `Zażółć gęślą jaźń! 123`, usuń znak i sprawdź strzałki, Tab, Enter oraz Ctrl+A.
-4. Uruchom serwer ponownie, połącz zapisany telefon i powtórz próbę. Zainstaluj nowszy APK podpisany tym samym kluczem i sprawdź, czy parowanie przetrwało.
-5. Uruchom `verify` dla PR-a. Po zatwierdzeniu wydania pobierz APK i paczkę serwera z tego samego tagu i porównaj SHA-256 z plikiem z wydania.
+1. Pair the phone with the Pi. Verify that changing the certificate fingerprint or the secret causes the connection to be rejected. A second connection with a valid code reports that the server is busy.
+2. Test all gestures on the desktop. Interrupt the connection during a drag and verify that it can be resumed without a stuck button.
+3. In a text editor, type `Zażółć gęślą jaźń! 123`, delete one character, and test the arrow keys, Tab, Enter, and Ctrl+A.
+4. Restart the server, reconnect the paired phone, and repeat the test. Install a newer APK signed with the same key and verify that pairing persists.
+5. Run `verify` for the pull request. After the release is approved, download the APK and the server archive from the same tag and compare their SHA-256 checksums against the release checksum file.
 
-Kontrakt między klientem i serwerem opisuje [protokół v1](protocol-v1.md).
+The [v1 protocol](protocol-v1.md) defines the contract between the client and server.

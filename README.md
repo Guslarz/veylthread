@@ -1,10 +1,10 @@
 # Veylthread
 
-Veylthread zamienia telefon z Androidem w touchpad i klawiaturę Raspberry Pi. Oba urządzenia łączą się przez sieć lokalną. Na Pi działa usługa z wirtualną myszą i klawiaturą.
+Veylthread turns an Android phone into a touchpad and keyboard for a Raspberry Pi. The devices connect over the local network. A service on the Pi provides a virtual mouse and keyboard.
 
-- [Instalacja, parowanie i obsługa](docs/user/install.md)
-- [Praca nad projektem i publikacja wydań](CONTRIBUTING.md)
-- [Zakres i odbiór pierwszej wersji](docs/spec/mvp.md)
-- [Protokół klienta i serwera](docs/spec/protocol-v1.md)
+- [Installation, pairing, and usage](docs/user/install.md)
+- [Contributing and publishing releases](CONTRIBUTING.md)
+- [First release scope and acceptance criteria](docs/spec/mvp.md)
+- [Client–server protocol](docs/spec/protocol-v1.md)
 
-Lista przyszłych prac znajduje się w GitHub Issues.
+Planned work is tracked in [GitHub Issues](https://github.com/Guslarz/veylthread/issues).

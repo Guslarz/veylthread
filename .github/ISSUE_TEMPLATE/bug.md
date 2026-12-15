@@ -1,14 +1,14 @@
 ---
-name: Błąd
-about: Problem z działaniem Veylthread
+name: Bug
+about: Report a problem with Veylthread
 title: ''
 labels: ''
 ---
 
 ## Problem
 
-<!-- Co się stało i co powinno się stać? -->
+<!-- What happened, and what did you expect to happen? -->
 
-## Jak odtworzyć
+## Steps to reproduce
 
-<!-- Podaj krótkie kroki. Jeśli ma to znaczenie, dopisz wersje aplikacji, Androida i Raspberry Pi OS. -->
+<!-- List the steps. Include the app, Android, and Raspberry Pi OS versions if relevant. -->
