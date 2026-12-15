@@ -16,6 +16,7 @@ const sessionTimeout = 12 * time.Second
 type message struct {
 	Type    string   `json:"type"`
 	Version int      `json:"version,omitempty"`
+	Chords  bool     `json:"chords,omitempty"`
 	Token   string   `json:"token,omitempty"`
 	Reason  string   `json:"reason,omitempty"`
 	X       int      `json:"x,omitempty"`
@@ -23,6 +24,7 @@ type message struct {
 	Button  string   `json:"button,omitempty"`
 	Action  string   `json:"action,omitempty"`
 	Key     string   `json:"key,omitempty"`
+	Keys    []string `json:"keys,omitempty"`
 	Mods    []string `json:"mods,omitempty"`
 	Text    string   `json:"text,omitempty"`
 }
@@ -89,7 +91,7 @@ func (s *sessionServer) handle(conn net.Conn) {
 			log.Printf("release input: %v", err)
 		}
 	}()
-	if reply(message{Type: "ready", Version: 1}) != nil {
+	if reply(message{Type: "ready", Version: 1, Chords: true}) != nil {
 		return
 	}
 	for {
@@ -110,6 +112,12 @@ func (s *sessionServer) handle(conn net.Conn) {
 		}
 		if len(events) > 0 {
 			if err := input.device.emit(events...); err != nil {
+				// A partial write may have pressed keys before reporting the error.
+				for _, e := range events {
+					if e.kind == evKey {
+						input.held[e.code] = true
+					}
+				}
 				log.Printf("write input: %v", err)
 				reject("input")
 				return

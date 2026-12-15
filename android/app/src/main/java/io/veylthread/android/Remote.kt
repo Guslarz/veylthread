@@ -74,6 +74,8 @@ internal class Remote(context: Context) {
         private set
     var connected by mutableStateOf(false)
         private set
+    var supportsChords by mutableStateOf(false)
+        private set
     var connecting by mutableStateOf(false)
         private set
 
@@ -101,7 +103,7 @@ internal class Remote(context: Context) {
         attempt.job = scope.launch {
             try {
                 withContext(Dispatchers.IO) {
-                    attempt.run(destination, pairing) {
+                    attempt.run(destination, pairing) { chords ->
                         withContext(Dispatchers.Main.immediate) {
                             if (current === attempt) {
                                 savedAddress = address.trim()
@@ -109,6 +111,7 @@ internal class Remote(context: Context) {
                                     .putString("code", resolvedCode).apply()
                                 status = "Connected"
                                 connecting = false
+                                supportsChords = chords
                                 connected = true
                             }
                         }
@@ -175,7 +178,7 @@ private class Attempt {
         }
     }
 
-    suspend fun run(address: RemoteAddress, pairing: PairingCode, onReady: suspend () -> Unit) {
+    suspend fun run(address: RemoteAddress, pairing: PairingCode, onReady: suspend (Boolean) -> Unit) {
         val trust = object : X509TrustManager {
             override fun getAcceptedIssuers(): Array<X509Certificate> = emptyArray()
 
@@ -208,7 +211,7 @@ private class Attempt {
             if (reply.optString("type") != "ready" || reply.optInt("version") != 1) {
                 throw RemoteFailure("The server uses an incompatible protocol.")
             }
-            onReady()
+            onReady(reply.optBoolean("chords"))
             coroutineScope {
                 val writer = launch {
                     try {
