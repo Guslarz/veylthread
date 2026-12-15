@@ -50,41 +50,45 @@ func run(args []string) error {
 		fmt.Println(pairingCode(cert, token))
 		return nil
 	case "serve":
-		cert, token, err := loadConfig(*configPath)
-		if err != nil {
-			return err
-		}
-		device, err := openInput(*devicePath)
-		if err != nil {
-			return err
-		}
-		defer device.close()
-		listener, err := tls.Listen("tcp", *address, &tls.Config{
-			MinVersion: tls.VersionTLS13, Certificates: []tls.Certificate{cert},
-		})
-		if err != nil {
-			return err
-		}
-		defer listener.Close()
-		log.Printf("listening on %s", listener.Addr())
-		server := &sessionServer{device: device, token: token}
-		slots := make(chan struct{}, 16)
-		for {
-			conn, err := listener.Accept()
-			if err != nil {
-				return err
-			}
-			select {
-			case slots <- struct{}{}:
-				go func(conn net.Conn) {
-					defer func() { <-slots }()
-					server.handle(conn)
-				}(conn)
-			default:
-				conn.Close()
-			}
-		}
+		return serve(*configPath, *address, *devicePath)
 	default:
 		return fmt.Errorf("unknown command %q", args[0])
+	}
+}
+
+func serve(configPath, address, devicePath string) error {
+	cert, token, err := loadConfig(configPath)
+	if err != nil {
+		return err
+	}
+	device, err := openInput(devicePath)
+	if err != nil {
+		return err
+	}
+	defer device.close()
+	listener, err := tls.Listen("tcp", address, &tls.Config{
+		MinVersion: tls.VersionTLS13, Certificates: []tls.Certificate{cert},
+	})
+	if err != nil {
+		return err
+	}
+	defer listener.Close()
+	log.Printf("listening on %s", listener.Addr())
+	server := &sessionServer{device: device, token: token}
+	slots := make(chan struct{}, 16)
+	for {
+		conn, err := listener.Accept()
+		if err != nil {
+			return err
+		}
+		select {
+		case slots <- struct{}{}:
+			go func(conn net.Conn) {
+				defer func() { <-slots }()
+				server.handle(conn)
+			}(conn)
+		default:
+			conn.Close()
+		}
 	}
 }

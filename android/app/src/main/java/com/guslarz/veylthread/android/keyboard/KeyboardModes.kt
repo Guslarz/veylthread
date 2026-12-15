@@ -1,4 +1,4 @@
-package io.veylthread.android
+package com.guslarz.veylthread.android.keyboard
 
 import android.content.Context
 import android.content.pm.ActivityInfo
@@ -40,6 +40,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.core.content.edit
+import com.guslarz.veylthread.android.connection.ConnectionState
+import com.guslarz.veylthread.android.input.InputCommand
 import org.json.JSONArray
 import org.json.JSONException
 
@@ -47,7 +49,8 @@ internal enum class KeyboardMode { Live, Shortcuts, Manual }
 
 @Composable
 internal fun Keyboard(
-    remote: Remote,
+    connection: ConnectionState,
+    send: (InputCommand) -> Unit,
     mode: KeyboardMode,
     showTouchpad: Boolean,
     imeVisible: Boolean,
@@ -60,10 +63,10 @@ internal fun Keyboard(
     val activity = LocalActivity.current
     val context = LocalContext.current
     val shortcuts = remember(context) { ShortcutStore(context) }
-    val canSend = remote.connected && remote.supportsChords
+    val canSend = connection.connected && connection.supportsChords
 
-    fun send(keys: List<String>) {
-        remote.send(event("chord", "keys" to JSONArray(keys)))
+    fun sendChord(keys: List<String>) {
+        send(InputCommand.Chord(keys))
     }
 
     if (mode == KeyboardMode.Manual && activity != null) {
@@ -95,11 +98,11 @@ internal fun Keyboard(
                 }
             }
         }
-        if (mode != KeyboardMode.Live && remote.connected && !remote.supportsChords) {
+        if (mode != KeyboardMode.Live && connection.connected && !connection.supportsChords) {
             Text("Update the Raspberry Pi server to send key combinations.")
         }
         when (mode) {
-            KeyboardMode.Live -> LiveKeyboard(remote.connected, imeVisible, remote::send)
+            KeyboardMode.Live -> LiveKeyboard(connection.connected, imeVisible, send)
             KeyboardMode.Shortcuts -> Shortcuts(
                 shortcuts = shortcuts.entries,
                 canSend = canSend,
@@ -107,20 +110,20 @@ internal fun Keyboard(
                     selected = emptyList()
                     onModeChange(KeyboardMode.Manual)
                 },
-                onSend = ::send,
+                onSend = ::sendChord,
                 onMove = shortcuts::move,
                 onRemove = shortcuts::remove,
             )
             KeyboardMode.Manual -> ManualKeyboard(
                 selected = selected,
                 canSend = canSend,
-                notice = if (remote.connected) notice else notice.ifEmpty { remote.status },
+                notice = if (connection.connected) notice else notice.ifEmpty { connection.status },
                 onToggle = { id ->
                     val updated = if (id in selected) selected - id else selected + id
                     selected = shortcutOrder.filter { it in updated }
                     notice = ""
                 },
-                onSend = { send(selected) },
+                onSend = { sendChord(selected) },
                 onSave = {
                     notice = if (shortcuts.add(selected.toList())) "Shortcut saved." else "Shortcut already saved."
                 },

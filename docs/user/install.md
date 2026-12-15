@@ -37,6 +37,8 @@ Kod parowania daje dostęp do zdalnego wejścia. Przenieś go bezpośrednio na t
 
 Wysyłanie kombinacji z trybów **Manual** i **Shortcuts** wymaga aktualizacji serwera. Uruchom instalator z nowego archiwum serwera. Zachowa tożsamość w `/etc/veylthread/server.json`. Na telefonie otwórz nowy APK podpisany tym samym kluczem. Parowanie jest zapisywane lokalnie w aplikacji.
 
+Jeżeli masz wcześniejszą wersję klienta z identyfikatorem `io.veylthread.android`, Android zainstaluje wersję `com.guslarz.veylthread` jako osobną aplikację. W nowej aplikacji wpisz adres Pi i wklej dotychczasowy kod parowania. To samo dotyczy wersji debugowania, których identyfikatory mają końcówkę `.debug`.
+
 Jeżeli klient zgłasza brak połączenia, sprawdź adres, dostęp do sieci lokalnej w Androidzie i stan usługi na Pi.
 
 ```sh

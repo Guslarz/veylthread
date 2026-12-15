@@ -1,4 +1,4 @@
-package io.veylthread.android
+package com.guslarz.veylthread.android.keyboard
 
 import android.view.inputmethod.EditorInfo
 import androidx.compose.foundation.layout.Arrangement
@@ -37,25 +37,14 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
-import org.json.JSONArray
-import org.json.JSONObject
+import com.guslarz.veylthread.android.input.InputCommand
 
 private const val START = '\u200b'
 private val blankEntry = TextFieldValue(START.toString(), TextRange(1))
 
-internal fun isRemoteCharacter(c: Char): Boolean =
-    c in ' '..'~' || c in "ąćęłńóśźżĄĆĘŁŃÓŚŹŻ\t\n"
-
-internal data class TextChange(val backspaces: Int, val appended: String)
-
-internal fun textChange(previous: String, current: String): TextChange {
-    val common = previous.commonPrefixWith(current).length
-    return TextChange(previous.length - common, current.substring(common))
-}
-
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-internal fun LiveKeyboard(enabled: Boolean, imeVisible: Boolean, send: (JSONObject) -> Unit) {
+internal fun LiveKeyboard(enabled: Boolean, imeVisible: Boolean, send: (InputCommand) -> Unit) {
     val focus = remember { FocusRequester() }
     val ime = LocalSoftwareKeyboardController.current
     fun showKeyboard() {
@@ -70,45 +59,23 @@ internal fun LiveKeyboard(enabled: Boolean, imeVisible: Boolean, send: (JSONObje
         onDispose { ime?.hide() }
     }
 
-    var modifiers by remember(enabled) { mutableStateOf(setOf<String>()) }
+    var input by remember(enabled) { mutableStateOf(KeyboardInput()) }
     var field by remember(enabled) { mutableStateOf(blankEntry) }
-    var mirrored by remember(enabled) { mutableStateOf("") }
-    var notice by remember(enabled) { mutableStateOf("") }
 
     fun key(name: String) {
-        send(event("key", "key" to name, "mods" to JSONArray(modifiers.toList())))
-        modifiers = emptySet()
+        input = input.press(name, send)
     }
 
     fun edit(next: TextFieldValue) {
-        val typedText = next.text.replace(START.toString(), "")
-        val supported = typedText.filter(::isRemoteCharacter)
-        notice = if (supported != typedText) "Some characters are unavailable on Raspberry Pi." else ""
-        val change = textChange(mirrored, supported)
-        if (change.backspaces > 0) {
-            repeat(change.backspaces) { key("backspace") }
-        } else if (next.text.isEmpty() && field.text == START.toString()) {
-            key("backspace")
-        }
-        var typed = change.appended
-        if (modifiers.isNotEmpty() && typed.isNotEmpty()) {
-            val first = typed.first().lowercaseChar()
-            if (first in 'a'..'z') {
-                key(first.toString())
-                typed = typed.drop(1)
-            } else {
-                notice = "Use an A–Z key or a button for shortcuts."
-                modifiers = emptySet()
-            }
-        }
-        typed.chunked(64).forEach { send(event("text", "text" to it)) }
-        if (next.composition == null && (next.text.isEmpty() || supported != typedText || supported.length > 200)) {
-            field = blankEntry
-            mirrored = ""
-        } else {
-            field = next.copy(selection = TextRange(next.text.length))
-            mirrored = supported
-        }
+        val edit = input.edit(
+            text = next.text.replace(START.toString(), ""),
+            composing = next.composition != null,
+            empty = next.text.isEmpty(),
+            wasPlaceholder = field.text == START.toString(),
+            send = send,
+        )
+        input = edit.input
+        field = if (edit.resetField) blankEntry else next.copy(selection = TextRange(next.text.length))
     }
 
     Box(Modifier.fillMaxWidth()) {
@@ -139,13 +106,13 @@ internal fun LiveKeyboard(enabled: Boolean, imeVisible: Boolean, send: (JSONObje
                     Text("Show keyboard")
                 }
             }
-            if (notice.isNotEmpty()) Text(notice)
+            if (input.notice.isNotEmpty()) Text(input.notice)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf("Ctrl" to "ctrl", "Alt" to "alt", "Shift" to "shift").forEach { (label, name) ->
                     FilterChip(
-                        selected = name in modifiers, enabled = enabled, label = { Text(label) },
+                        selected = name in input.modifiers, enabled = enabled, label = { Text(label) },
                         onClick = {
-                            modifiers = if (name in modifiers) modifiers - name else modifiers + name
+                            input = input.toggle(name)
                         },
                     )
                 }
