@@ -15,36 +15,39 @@ W przykładzie zastąp `VERSION` numerem wydania bez `v` i w razie potrzeby wybi
 ```sh
 tar -xzf veylthread-server-VERSION-linux-arm64.tar.gz
 cd veylthread-server-VERSION-linux-arm64
+sudo apt install avahi-daemon
 sudo ./install.sh
-hostname -I
-sudo veylthread-server pairing-code
 ```
 
-Kod parowania daje dostęp do zdalnego wejścia. Przenieś go bezpośrednio na telefon i zachowaj prywatnie. Serwer nasłuchuje na porcie TCP 47717. Jeśli Pi ma zaporę, dopuść ten port z sieci lokalnej. Do wprowadzania tekstu w ustawieniach klawiatury pulpitu wybierz układ **Polish** z wariantem domyślnym.
+Uruchom instalator przez `sudo` z konta używanego na pulpicie Pi. Na tym koncie pojawią się powiadomienia z kodem. Przy instalacji z powłoki roota wskaż konto przez `VEYLTHREAD_DESKTOP_USER`. Zapora na Pi musi przepuszczać mDNS (UDP 5353) i połączenia z sieci lokalnej na port serwera (domyślnie TCP 47717). Do wprowadzania tekstu w ustawieniach klawiatury pulpitu wybierz układ **Polish** z wariantem domyślnym.
 
 ## Android
 
 1. Otwórz APK na telefonie. Jeżeli system poprosi, zezwól używanej aplikacji (np. Pliki) na instalowanie z tego źródła. Gdy instalator urządzenia ogranicza instalację z pliku, możesz użyć `adb install ścieżka/do/aplikacji.apk` po włączeniu debugowania USB.
-2. W Veylthread wpisz adres Pi widoczny w wyniku `hostname -I` i wklej kod. Kliknij **Connect**. Zaakceptuj uprawnienie do sieci lokalnej, jeżeli system o nie zapyta.
+2. Otwórz Veylthread i zaakceptuj dostęp do sieci lokalnej, jeżeli Android o niego zapyta. Wybierz serwer z listy. Na pulpicie Pi pojawi się powiadomienie z sześciocyfrowym kodem. Przepisz go w ciągu minuty i wybierz **Pair and connect**. Po wygaśnięciu użyj **Request code**. Każdego kodu można użyć do jednego parowania.
 3. Na ekranie **Touchpad** przesuń palcem, stuknij jednym lub dwoma palcami, przewijaj dwoma palcami, a do przeciągnięcia przytrzymaj palec przed przesunięciem.
 4. Na ekranie **Keyboard** wybierz tryb.
    - **Live** otwiera klawiaturę Androida. Wpisywane znaki od razu trafiają do aktywnego pola na Pi. Po schowaniu klawiatury możesz ją przywołać przyciskiem **Show keyboard**.
    - **Manual** otwiera klawiaturę QWERTY w poziomie. Dotknij klawiszy, np. **Ctrl** i **A**, a potem naciśnij **Send**, aby nacisnąć je razem na Pi, lub **Save**, aby zapisać kombinację.
    - **Shortcuts** pokazuje zapisane skróty. Dotknij kombinacji, aby ją uruchomić. **Add shortcut** otwiera klawiaturę do wybrania klawiszy. Użyj **Move up**, **Move down** i **Remove**, aby uporządkować listę.
-5. Po powrocie do aplikacji użyj **Connect**, aby wznowić sterowanie. Jeżeli zmienił się adres Pi, otwórz **Connection** i podaj nowy adres oraz kod.
+5. Po powrocie do aplikacji użyj **Connect** lub wybierz serwer oznaczony jako **Paired**. Aplikacja odnajduje aktualny adres serwera i łączy się bez kodu.
+
+Na ekranie połączenia pasek postępu oznacza, że wyszukiwanie trwa. Użyj **Stop search**, aby je zatrzymać, lub **Find servers**, aby je ponowić. Możesz wybierać serwery z listy także w trakcie wyszukiwania.
+
+Do ręcznego połączenia wybierz **Connect by address** i podaj adres serwera. Długi kod do tego trybu otrzymasz na Pi poleceniem `sudo veylthread-server pairing-code`. Przy uruchomieniu z własną konfiguracją przekaż tę samą ścieżkę w opcji `--config`.
 
 ## Aktualizacja i diagnostyka
 
-Wysyłanie kombinacji z trybów **Manual** i **Shortcuts** wymaga aktualizacji serwera. Uruchom instalator z nowego archiwum serwera. Zachowa tożsamość w `/etc/veylthread/server.json`. Na telefonie otwórz nowy APK podpisany tym samym kluczem. Parowanie jest zapisywane lokalnie w aplikacji.
+Wysyłanie kombinacji z trybów **Manual** i **Shortcuts** wymaga aktualnego serwera. Uruchom instalator z nowego archiwum serwera. Zachowa tożsamość w `/etc/veylthread/server.json`. Na telefonie otwórz nowy APK podpisany tym samym kluczem. Parowania są zapisywane na Pi w `/var/lib/veylthread` i w aplikacji.
 
-Jeżeli masz wcześniejszą wersję klienta z identyfikatorem `io.veylthread.android`, Android zainstaluje wersję `com.guslarz.veylthread` jako osobną aplikację. W nowej aplikacji wpisz adres Pi i wklej dotychczasowy kod parowania. To samo dotyczy wersji debugowania, których identyfikatory mają końcówkę `.debug`.
+Android instaluje wersję `com.guslarz.veylthread` jako osobną aplikację obok wydania `io.veylthread.android`. W takim przypadku wybierz serwer i sparuj nową aplikację od nowa. To samo dotyczy wersji debugowania z końcówką `.debug`.
 
-Jeżeli klient zgłasza brak połączenia, sprawdź adres, dostęp do sieci lokalnej w Androidzie i stan usługi na Pi.
+Jeśli lista serwerów jest pusta podczas wyszukiwania, sprawdź dostęp do sieci lokalnej w Androidzie oraz stan Avahi i Veylthread na Pi. Serwer nasłuchujący wyłącznie na `127.0.0.1` obsługuje połączenia lokalne, np. przez przekierowanie ADB. Automatyczne wykrywanie wymaga nasłuchu i ogłoszenia DNS-SD na wspólnej sieci. Jeśli kod się nie pojawia, zaloguj się na konto pulpitu użyte podczas instalacji i ponów żądanie w aplikacji. Sesja tego konta musi udostępniać usługę powiadomień `org.freedesktop.Notifications`. Na pulpicie Wayland z Labwc możesz użyć pakietu `mako-notifier`, jeśli w sesji brakuje działającej usługi powiadomień.
 
 ```sh
-systemctl status veylthread
+systemctl status avahi-daemon veylthread
 journalctl -u veylthread -b --no-pager
 ls -l /dev/uinput
 ```
 
-Port lub adres nasłuchu możesz zmienić w `/etc/veylthread/listen.conf`. Wpis `VEYLTHREAD_LISTEN=192.168.1.25:47717` ograniczy nasłuch do wskazanego adresu. Wczytaj zmianę przez `sudo systemctl restart veylthread`. W razie wymiany kodu zatrzymaj usługę, przenieś `/etc/veylthread/server.json` do prywatnej kopii i ponownie uruchom instalator. Następnie sparuj telefon z nowym kodem.
+Port lub adres nasłuchu możesz zmienić w `/etc/veylthread/listen.conf`. Wpis `VEYLTHREAD_LISTEN=192.168.1.25:47717` ograniczy nasłuch do wskazanego adresu. Wczytaj zmianę przez `sudo systemctl restart veylthread`. Aby unieważnić wszystkie parowania, zatrzymaj usługę, przenieś `/etc/veylthread/server.json` do prywatnej kopii i ponownie uruchom instalator. Następnie sparuj telefon z nową tożsamością serwera.

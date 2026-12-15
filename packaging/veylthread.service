@@ -1,12 +1,16 @@
 [Unit]
 Description=Veylthread remote mouse and keyboard
 Requires=dev-uinput.device
-After=network.target dev-uinput.device
+Wants=avahi-daemon.service
+After=network.target dev-uinput.device avahi-daemon.service
+PartOf=avahi-daemon.service
 
 [Service]
 Type=simple
 User=veylthread
 Group=veylthread
+StateDirectory=veylthread
+StateDirectoryMode=0700
 Environment=VEYLTHREAD_LISTEN=:47717
 EnvironmentFile=-/etc/veylthread/listen.conf
 ExecStart=/usr/local/bin/veylthread-server serve --listen ${VEYLTHREAD_LISTEN}
@@ -14,11 +18,14 @@ Restart=on-failure
 RestartSec=2s
 NoNewPrivileges=true
 ProtectSystem=strict
-ProtectHome=true
+# The desktop session bus lives under /run/user.
+InaccessiblePaths=/home /root
+ReadOnlyPaths=/run/user
 PrivateTmp=true
 DevicePolicy=closed
 DeviceAllow=/dev/uinput rw
-RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+# Local-network checks read interface addresses over netlink.
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
 
 [Install]
 WantedBy=multi-user.target

@@ -28,15 +28,15 @@ internal fun parseAddress(value: String): RemoteAddress {
     return RemoteAddress(host, port)
 }
 
+internal fun encode(bytes: ByteArray): String = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes)
+internal fun decode(value: String): ByteArray = Base64.getUrlDecoder().decode(value)
+
 internal class PairingCode(val pin: ByteArray, val secret: String)
 
 internal fun parseCode(value: String): PairingCode {
-    val code = Base64.getUrlDecoder().decode(value.filterNot(Char::isWhitespace))
+    val code = decode(value.filterNot(Char::isWhitespace))
     require(code.size == 56)
-    return PairingCode(
-        code.copyOfRange(0, 32),
-        Base64.getUrlEncoder().withoutPadding().encodeToString(code.copyOfRange(32, 56)),
-    )
+    return PairingCode(code.copyOfRange(0, 32), encode(code.copyOfRange(32, 56)))
 }
 
 internal fun event(type: String, vararg fields: Pair<String, Any>): JSONObject =

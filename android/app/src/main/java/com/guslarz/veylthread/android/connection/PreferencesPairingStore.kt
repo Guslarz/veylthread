@@ -9,6 +9,7 @@ internal class PreferencesPairingStore(private val preferences: SharedPreference
     )
 
     override fun save(pairing: SavedPairing) {
-        preferences.edit().putString("address", pairing.address).putString("code", pairing.code).apply()
+        preferences.edit().putString("address", pairing.address).putString("code", pairing.code)
+            .remove(LAST_DISCOVERED_SERVER).apply()
     }
 }

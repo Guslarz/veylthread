@@ -10,9 +10,19 @@ package_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 if ! getent group veylthread >/dev/null; then
     groupadd --system veylthread
 fi
-if ! id -u veylthread >/dev/null 2>&1; then
-    useradd --system --gid veylthread --no-create-home --shell /usr/sbin/nologin veylthread
+desktop_user=${VEYLTHREAD_DESKTOP_USER:-${SUDO_USER:-}}
+if [[ ! $desktop_user =~ ^[a-zA-Z_][a-zA-Z0-9_-]*$ ]] ||
+    ! desktop_uid=$(id -u "$desktop_user") || (( desktop_uid == 0 )); then
+    echo "Run the installer using sudo from the Pi desktop account, or set VEYLTHREAD_DESKTOP_USER." >&2
+    exit 1
 fi
+if ! command -v avahi-daemon >/dev/null; then
+    echo "Install the avahi-daemon package before running the installer." >&2
+    exit 1
+fi
+
+install -d -m 0755 /etc/systemd/system/veylthread.service.d
+printf '[Service]\nUser=%s\n' "$desktop_user" > /etc/systemd/system/veylthread.service.d/desktop-user.conf
 
 install -d -o root -g veylthread -m 0750 /etc/veylthread
 install -m 0755 "$package_dir/veylthread-server" /usr/local/bin/veylthread-server

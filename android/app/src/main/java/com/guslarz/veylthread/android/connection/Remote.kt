@@ -71,14 +71,68 @@ internal class Remote(
         }
 
         val session = openSession()
+        start(session, { ready -> session.run(destination, pairing, ready) }) {
+            store.save(SavedPairing(enteredAddress, resolvedCode))
+            enteredAddress
+        }
+    }
+
+    fun connect(server: Server, code: String, pairings: DiscoveredPairingStore) {
+        if (!pairings.contains(server.id) && !code.matches(Regex("[0-9]{6}"))) {
+            update("Enter the six-digit code from the server notification.")
+            return
+        }
+        disconnect()
+        val session = TlsSession()
+        start(session, { ready -> session.run(server, code, pairings, ready) }) { store.load().address }
+    }
+
+    private val probes = mutableMapOf<String, Attempt>()
+    private val probeMessages = MutableStateFlow<Map<String, String>>(emptyMap())
+    val probeStatus = probeMessages.asStateFlow()
+
+    fun probe(server: Server, pairings: DiscoveredPairingStore) {
+        if (pairings.contains(server.id) || server.id in probes) return
+        val session = TlsSession()
         val job = scope.launch(start = CoroutineStart.LAZY) {
             try {
-                session.run(destination, pairing) { supportsChords ->
+                session.probe(server)
+                probeMessages.value += server.id to "Enter the six-digit code from the server notification."
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                if (probes[server.id]?.session === session) {
+                    probeMessages.value += server.id to userMessage(failure)
+                }
+            } finally {
+                session.stop()
+                if (probes[server.id]?.session === session) probes.remove(server.id)
+            }
+        }
+        probes[server.id] = Attempt(session, job)
+        probeMessages.value += server.id to "Requesting code…"
+        job.start()
+    }
+
+    fun stopProbe(id: String) {
+        val attempt = probes.remove(id)
+        attempt?.session?.stop()
+        attempt?.job?.cancel()
+        probeMessages.value -= id
+    }
+
+    private fun start(
+        session: RemoteSession,
+        run: suspend (suspend (Boolean) -> Unit) -> Unit,
+        save: () -> String,
+    ) {
+        val job = scope.launch(start = CoroutineStart.LAZY) {
+            try {
+                run { supportsChords ->
                     withContext(dispatcher) {
                         if (current?.session === session) {
-                            store.save(SavedPairing(enteredAddress, resolvedCode))
                             connection.value = ConnectionState(
-                                savedAddress = enteredAddress,
+                                savedAddress = save(),
                                 status = "Connected",
                                 phase = ConnectionPhase.CONNECTED,
                                 supportsChords = supportsChords,
@@ -90,11 +144,7 @@ internal class Remote(
                 throw cancelled
             } catch (failure: Exception) {
                 if (current?.session === session) {
-                    update(when (failure) {
-                        is RemoteFailure -> failure.message.orEmpty()
-                        is SSLHandshakeException -> "Could not verify the Raspberry Pi certificate."
-                        else -> "Connection lost or unavailable. Check the address and Wi-Fi."
-                    })
+                    update(userMessage(failure))
                 }
             } finally {
                 session.stop()
@@ -129,10 +179,17 @@ internal class Remote(
 
     fun dispose() {
         disconnect()
+        probes.keys.toList().forEach(::stopProbe)
         scope.cancel()
     }
 
     private fun update(status: String, phase: ConnectionPhase = ConnectionPhase.DISCONNECTED) {
         connection.value = connection.value.copy(status = status, phase = phase, supportsChords = false)
     }
+}
+
+private fun userMessage(failure: Exception): String = when (failure) {
+    is RemoteFailure -> failure.message.orEmpty()
+    is SSLHandshakeException -> "Could not verify the Raspberry Pi certificate."
+    else -> "Connection lost or unavailable. Check the address and Wi-Fi."
 }
