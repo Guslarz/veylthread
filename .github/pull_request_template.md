@@ -1,7 +1,7 @@
-## Zgłoszenie
+## Issue
 
 Closes #
 
-## Specyfikacja i weryfikacja
+## Specification and verification
 
-<!-- Wskaż specyfikację, istotne zmiany i wykonane sprawdzenia. -->
+<!-- Link the specification, summarize the relevant changes, and list the checks you ran. -->
