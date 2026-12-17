@@ -34,7 +34,10 @@ class MainActivity : ComponentActivity() {
     private var permissionDenied by mutableStateOf(false)
     private val requestLan = registerForActivityResult(ActivityResultContracts.RequestPermission()) { allowed ->
         permissionDenied = !allowed
-        if (allowed && foreground) discovery.start()
+        if (allowed && foreground) {
+            remote.resume()
+            discovery.start()
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -105,13 +108,14 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         foreground = true
+        if (permissionAllowed()) remote.resume()
         if (!permissionDenied || permissionAllowed()) discover()
     }
 
     override fun onStop() {
         foreground = false
         discovery.stop()
-        remote.disconnect()
+        remote.suspendConnection()
         super.onStop()
     }
 

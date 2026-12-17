@@ -39,7 +39,7 @@ Run the installer with `sudo` from the account used on the Linux desktop. Pairin
    - **Live** opens the Android keyboard. As you type, characters appear in the active field on the Linux desktop. If you dismiss the keyboard, tap **Show keyboard** to reopen it.
    - **Manual** opens a QWERTY keyboard in landscape. Select keys such as **Ctrl** and **A**, then tap **Send** to press them together on the Linux desktop or **Save** to store the combination.
    - **Shortcuts** lists saved shortcuts. Tap a shortcut to run it. **Add shortcut** opens the keyboard so you can select keys. Use **Move up**, **Move down**, and **Remove** to manage the list.
-5. When you return to the app, tap **Connect** or select the server marked **Paired**. The app finds its current address and connects without asking for a code.
+5. If you lock the phone or switch apps while connected, Veylthread reconnects to the same server when you return. After tapping **Disconnect**, use **Connect** or select the server marked **Paired** to connect again. If automatic reconnection fails, select the paired server to use its current address.
 
 To adjust how far the pointer moves with each swipe or drag, open **Settings** and change **Touchpad sensitivity**. The default is 100%. The app saves the setting automatically and applies it to your next gesture.
 

@@ -56,6 +56,79 @@ class RemoteTest {
     }
 
     @Test
+    fun backgroundClosesSessionAndForegroundRestoresTheSameTarget() {
+        remote.connect("host:5000", code)
+        val first = sessions.single()
+        first.authorization.complete(true)
+
+        remote.suspendConnection()
+        assertTrue(first.stopped)
+        assertFalse(remote.state.value.connected)
+        assertEquals(1, sessions.size)
+
+        remote.resume()
+        remote.resume()
+        assertEquals(2, sessions.size)
+        val resumed = sessions.last()
+        assertEquals(first.destination, resumed.destination)
+        assertEquals(first.pairing.secret, resumed.pairing.secret)
+        assertTrue(remote.state.value.connecting)
+        assertFalse(remote.state.value.supportsChords)
+
+        resumed.authorization.complete(true)
+        val move = InputCommand.Move(10, -5)
+        remote.send(move)
+        assertEquals(listOf(move), resumed.commands)
+        remote.dispose()
+    }
+
+    @Test
+    fun explicitDisconnectClearsPendingReconnect() {
+        remote.connect("host", code)
+        sessions.single().authorization.complete(false)
+        remote.disconnect()
+
+        remote.suspendConnection()
+        remote.resume()
+        assertEquals(1, sessions.size)
+        assertFalse(remote.state.value.connected)
+        remote.dispose()
+    }
+
+    @Test
+    fun backgroundBeforeReadyDoesNotScheduleReconnect() {
+        remote.connect("host", code)
+        val first = sessions.single()
+        remote.suspendConnection()
+        first.authorization.complete(false)
+
+        remote.resume()
+        assertEquals(1, sessions.size)
+        assertFalse(remote.state.value.connected)
+        remote.dispose()
+    }
+
+    @Test
+    fun failedReconnectReportsErrorAndLeavesManualConnectAvailable() {
+        remote.connect("host", code)
+        sessions.single().authorization.complete(false)
+        remote.suspendConnection()
+
+        remote.resume()
+        val resumed = sessions.last()
+        resumed.authorization.completeExceptionally(RemoteFailure("Server unavailable"))
+        assertTrue(resumed.stopped)
+        assertEquals("Server unavailable", remote.state.value.status)
+        assertEquals(ConnectionPhase.DISCONNECTED, remote.state.value.phase)
+
+        remote.resume()
+        assertEquals(2, sessions.size)
+        remote.connect("host", "")
+        assertTrue(remote.state.value.connecting)
+        remote.dispose()
+    }
+
+    @Test
     fun rejectedReplacementLeavesSavedPairingIntact() {
         val existing = SavedPairing("old-host", code)
         store.saved = existing
