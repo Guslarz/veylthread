@@ -1,14 +1,14 @@
 ---
-name: Zmiana
-about: Pomysł na zmianę lub usprawnienie
+name: Change
+about: Suggest a change or improvement
 title: ''
 labels: ''
 ---
 
-## Oczekiwany efekt
+## Desired outcome
 
-<!-- Opisz krótko, co powinno się zmienić i po co. -->
+<!-- Briefly describe what should change and why. -->
 
-## Kontekst
+## Context
 
-<!-- Dodaj tylko informacje potrzebne do zrozumienia zgłoszenia. -->
+<!-- Include the information needed to understand the issue. -->

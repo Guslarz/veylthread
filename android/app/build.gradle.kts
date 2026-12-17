@@ -1,17 +1,23 @@
 plugins {
     id("com.android.application") version "9.2.0"
-    id("org.jetbrains.kotlin.plugin.compose") version "2.2.10"
+    id("org.jetbrains.kotlin.plugin.compose") version "2.5.0"
 }
+
+group = "com.guslarz.veylthread"
 
 val releaseVersion = providers.gradleProperty("veylthreadVersion").orNull
 val releaseCode = providers.gradleProperty("veylthreadVersionCode").orNull
 val keystorePath = providers.environmentVariable("VEYLTHREAD_KEYSTORE").orNull
 
 android {
-    namespace = "io.veylthread.android"
-    compileSdk = 37
+    namespace = "com.guslarz.veylthread.android"
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 1
+        }
+    }
     defaultConfig {
-        applicationId = "io.veylthread.android"
+        applicationId = "com.guslarz.veylthread"
         minSdk = 29
         targetSdk = 37
         versionName = releaseVersion ?: "dev"
@@ -50,10 +56,12 @@ kotlin {
 }
 
 dependencies {
-    implementation(platform("androidx.compose:compose-bom:2026.03.00"))
+    implementation(platform("androidx.compose:compose-bom:2026.12.00"))
     implementation("androidx.activity:activity-compose:1.12.4")
     implementation("androidx.compose.foundation:foundation")
     implementation("androidx.compose.material3:material3")
-    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
+    implementation("cafe.cryptography:curve25519-elisabeth:0.1.0")
     testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20261213")
 }

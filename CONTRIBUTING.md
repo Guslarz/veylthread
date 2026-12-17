@@ -1,14 +1,16 @@
-# Praca nad Veylthread
+# Contributing to Veylthread
 
-## Od zgłoszenia do zmiany
+## From issue to change
 
-Zgłoszenie GitHub Issues to krótki opis problemu lub pożądanego efektu, z najważniejszym kontekstem. Gdy zaczynasz nad nim pracować, dodaj lub zaktualizuj właściwą specyfikację w [docs/spec/](docs/spec/). Zapisz oczekiwane zachowanie i sprawdzalne kryteria akceptacji. Zmieniaj dokumentację użytkownika, jeśli zmieniają się kroki instalacji, obsługi lub aktualizacji. W PR powiąż issue, specyfikację i wykonane sprawdzenia.
+Write repository documentation and GitHub issue titles and descriptions in English.
 
-Specyfikacja [MVP](docs/spec/mvp.md) jest podstawą pierwszego, uzgodnionego zakresu projektu. Kolejne specyfikacje powstają w ramach pracy nad odpowiednimi zgłoszeniami. Skille repozytorium znajdują się w [.agents/skills/](.agents/skills/).
+A GitHub issue briefly describes a problem or desired outcome and gives the essential context. When you start working on it, add or update the relevant specification in [docs/spec/](docs/spec/). Record the expected behavior and verifiable acceptance criteria. Update the user documentation if the installation, usage, or upgrade steps change. In the pull request, link the issue and specification and record the checks you ran.
 
-## Weryfikacja lokalna
+The [system specification](docs/spec/system.md) describes the current behavior and links to the detailed specifications. Repository skills are in [.agents/skills/](.agents/skills/).
 
-Wymagane są Linux, Go 1.26.12 do serwera i JDK 17 LTS do Androida. Android SDK wymaga pakietów `platforms;android-37.0` i `build-tools;36.0.0`. Gradle Wrapper wybiera wersję Gradle. Ustaw `ANDROID_HOME` lub wskaż SDK w `android/local.properties`.
+## Local verification
+
+Use Linux with Go 1.26.12 for the server and JDK 17 LTS for Android. The Android SDK requires the `platforms;android-37.1` and `build-tools;36.0.0` packages. The Gradle Wrapper selects the Gradle version. Set `ANDROID_HOME` or specify the SDK path in `android/local.properties`.
 
 ```sh
 (cd server && go vet ./... && go test -race ./...)
@@ -16,25 +18,30 @@ scripts/build-server.sh
 (cd android && ./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug)
 ```
 
-Debug APK znajdziesz w `android/app/build/outputs/apk/debug/`, a archiwa serwera w `dist/`. Debug APK ma oddzielny identyfikator pakietu i może współistnieć z wydaniem. Scenariusz odbioru na urządzeniach jest w [specyfikacji MVP](docs/spec/mvp.md#kryteria-odbioru).
+Find the debug APK in `android/app/build/outputs/apk/debug/` and the server archives in `dist/`. The debug APK has its own package ID and can be installed alongside the release APK. The [device acceptance checks](docs/spec/system.md#device-acceptance-checks) describe the checks to run on physical devices.
 
-## GitHub i pierwsze wydanie
+## Release signing setup
 
-1. Utwórz repozytorium na GitHubie, opublikuj `master` i włącz Issues oraz Actions. Jeżeli włączasz ochronę gałęzi, sprawdzenie `verify` może być wymagane przy scalaniu.
-2. Wygeneruj klucz APK raz, przed pierwszym wydaniem. Użyj JDK i polecenia poniżej albo wybierz **Build → Generate Signed Bundle / APK → APK → Create new** w Android Studio. Zachowaj kopię magazynu kluczy i haseł w bezpiecznym miejscu. Dla PKCS12 użyj tego samego hasła magazynu i klucza.
+1. Generate an APK signing key once before publishing from a new repository. Use the JDK command below or select **Build → Generate Signed Bundle / APK → APK → Create new** in Android Studio. Keep a backup of the keystore and passwords in a secure location. For PKCS12, use the same password for the keystore and the key.
 
    ```sh
    keytool -genkeypair -storetype PKCS12 -keystore veylthread-release.p12 \
      -alias veylthread -keyalg RSA -keysize 3072 -validity 10000
    ```
 
-3. W **Settings → Secrets and variables → Actions** dodaj `ANDROID_KEYSTORE_BASE64`, `ANDROID_STORE_PASSWORD`, `ANDROID_KEY_ALIAS` i `ANDROID_KEY_PASSWORD`. Pierwszy sekret to zawartość pliku klucza zakodowana w Base64. Jeśli używasz GitHub CLI, możesz przekazać ją bez wypisywania na ekran. Wykonaj to w wybranym repozytorium GitHub.
+2. In **Settings → Secrets and variables → Actions**, add `ANDROID_KEYSTORE_BASE64`, `ANDROID_STORE_PASSWORD`, `ANDROID_KEY_ALIAS`, and `ANDROID_KEY_PASSWORD`. The first secret contains the Base64-encoded keystore file. The GitHub CLI can receive it without printing it to the screen. Run the command from a checkout of the intended GitHub repository.
 
    ```sh
    base64 -w0 veylthread-release.p12 | gh secret set ANDROID_KEYSTORE_BASE64
    ```
 
-4. Wypchnij tag `vMAJOR.MINOR.PATCH` na commit należący do `master`. Tag jest źródłem wersji klienta i serwera. Numer Androida to `MAJOR * 1000000 + MINOR * 1000 + PATCH + 1`. Skrypt [version.sh](scripts/version.sh) pilnuje formatu i zakresu.
-5. GitHub Actions najpierw uruchamia `verify`, następnie podpisuje APK, buduje serwer ARM64 i ARMv7, tworzy sumy kontrolne i publikuje pliki w GitHub Releases.
+Use the same signing key for every update of the same Android package.
 
-Ten sam klucz trzeba zachować przez kolejne aktualizacje. Po pierwszym wydaniu sprawdź instalację, a po następnym aktualizację na telefonie.
+## Publish a release
+
+1. In **Actions → Release → Run workflow**, select the `master` branch and set `bump` to `patch`, `minor` (the default), or `major`. The workflow increments the highest valid version tag in the repository. If there are no version tags, it starts at `v0.0.0`, so the default produces `v0.1.0`.
+2. GitHub Actions runs `verify`, signs the APK, builds the ARM64 and ARMv7 server archives, and generates checksums. After the build succeeds, it creates the new tag and publishes the files to GitHub Releases.
+
+The tag sets the version for both the client and the server. The Android version code is `MAJOR * 1000000 + MINOR * 1000 + PATCH + 1`. The [version.sh](scripts/version.sh) script enforces the format and range.
+
+Download the APK, a server archive, and `SHA256SUMS` from GitHub Releases for the published tag and verify the checksums. Run the [device acceptance checks](docs/spec/system.md#device-acceptance-checks) with the release artifacts, including a clean install and an upgrade from the previous release when available.

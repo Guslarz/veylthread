@@ -63,9 +63,18 @@ func setupInput(file *os.File) error {
 			return err
 		}
 	}
-	for _, code := range []uintptr{keyAltGr, 103, 105, 106, 108, 111, leftButton, rightButton} {
+	for _, code := range []uintptr{103, 105, 106, 108, 111, leftButton, rightButton} {
 		if err := ioctl(file, uiSetKeyBit, code); err != nil {
 			return err
+		}
+	}
+	for _, codes := range []map[string]uint16{chordCodes, chordModifiers} {
+		for _, code := range codes {
+			if code > 57 {
+				if err := ioctl(file, uiSetKeyBit, uintptr(code)); err != nil {
+					return err
+				}
+			}
 		}
 	}
 	for _, axis := range []uintptr{relX, relY, relWheel} {

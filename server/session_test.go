@@ -54,8 +54,11 @@ func TestSessionAuthenticationAndRelease(t *testing.T) {
 
 	_, _, denied := connect([]byte("wrong"), message{Type: "error", Reason: "auth"})
 	denied()
-	write, read, closeFirst := connect(token, message{Type: "ready", Version: 1})
+	write, read, closeFirst := connect(token, message{Type: "ready", Version: 1, Chords: true})
 	if err := write.Encode(message{Type: "button", Button: "left", Action: "down"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := write.Encode(message{Type: "chord", Keys: []string{"a", "b"}}); err != nil {
 		t.Fatal(err)
 	}
 	if err := write.Encode(message{Type: "ping"}); err != nil {
@@ -65,11 +68,15 @@ func TestSessionAuthenticationAndRelease(t *testing.T) {
 	_, _, busy := connect(token, message{Type: "error", Reason: "busy"})
 	busy()
 	closeFirst()
-	expected := []event{{evKey, leftButton, 1}, syncEvent, {evKey, leftButton, 0}, syncEvent}
+	expected := []event{
+		{evKey, leftButton, 1}, syncEvent,
+		{evKey, 30, 1}, {evKey, 48, 1}, syncEvent, {evKey, 48, 0}, {evKey, 30, 0}, syncEvent,
+		{evKey, leftButton, 0}, syncEvent,
+	}
 	if !reflect.DeepEqual(device.events, expected) {
 		t.Fatalf("want %v, got %v", expected, device.events)
 	}
-	_, _, reconnect := connect(token, message{Type: "ready", Version: 1})
+	_, _, reconnect := connect(token, message{Type: "ready", Version: 1, Chords: true})
 	reconnect()
 }
 
@@ -115,6 +122,23 @@ func TestInputMapping(t *testing.T) {
 	}
 	if _, ok := session.events(message{Type: "move", X: 128}); ok {
 		t.Fatal("accepted out-of-range motion")
+	}
+}
+
+func TestScrollInput(t *testing.T) {
+	session := inputSession{}
+	for _, steps := range []int{1, -1, 10, -10} {
+		actual, ok := session.events(message{Type: "scroll", Y: steps})
+		expected := []event{{evRel, relWheel, int32(steps)}, syncEvent}
+		if !ok || !reflect.DeepEqual(actual, expected) {
+			t.Errorf("scroll %d: want %v, got %v", steps, expected, actual)
+		}
+	}
+	for _, steps := range []int{11, -11} {
+		actual, ok := session.events(message{Type: "scroll", Y: steps})
+		if ok || len(actual) != 0 {
+			t.Errorf("out-of-range scroll %d produced %v", steps, actual)
+		}
 	}
 }
 
@@ -164,5 +188,24 @@ func TestPinnedTLSSession(t *testing.T) {
 	if err := json.NewEncoder(client).Encode(hello); err != nil {
 		t.Fatal(err)
 	}
-	expectMessage(t, json.NewDecoder(client), message{Type: "ready", Version: 1})
+	expectMessage(t, json.NewDecoder(client), message{Type: "ready", Version: 1, Chords: true})
+}
+
+func TestChordInput(t *testing.T) {
+	session := inputSession{}
+	actual, ok := session.events(message{Type: "chord", Keys: []string{"a", "ctrl", "f12"}})
+	expected := []event{
+		{evKey, keyCtrl, 1}, {evKey, 30, 1}, {evKey, 88, 1}, syncEvent,
+		{evKey, 88, 0}, {evKey, 30, 0}, {evKey, keyCtrl, 0}, syncEvent,
+	}
+	if !ok || !reflect.DeepEqual(actual, expected) {
+		t.Fatalf("want %v, got %v", expected, actual)
+	}
+
+	for _, keys := range [][]string{nil, {"a", "a"}, {"ctrl", "a", "unknown"}} {
+		actual, ok := session.events(message{Type: "chord", Keys: keys})
+		if ok || len(actual) != 0 {
+			t.Errorf("invalid chord %v produced %v", keys, actual)
+		}
+	}
 }
