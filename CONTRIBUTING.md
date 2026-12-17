@@ -35,6 +35,6 @@ Debug APK znajdziesz w `android/app/build/outputs/apk/debug/`, a archiwa serwera
    ```
 
 4. Wypchnij tag `vMAJOR.MINOR.PATCH` na commit należący do `master`. Tag jest źródłem wersji klienta i serwera. Numer Androida to `MAJOR * 1000000 + MINOR * 1000 + PATCH + 1`. Skrypt [version.sh](scripts/version.sh) pilnuje formatu i zakresu.
-5. GitHub Actions najpierw uruchamia `verify`, następnie podpisuje APK, buduje serwer ARM64 i ARMv7, tworzy sumy kontrolne i publikuje pliki w GHCR oraz GitHub Releases. Uprawnienie `packages: write` musi być dostępne dla tokena workflow. Przy publicznej dystrybucji zmień widoczność pakietu GHCR po pierwszej publikacji. Jest ustawiana niezależnie od widoczności repozytorium.
+5. GitHub Actions najpierw uruchamia `verify`, następnie podpisuje APK, buduje serwer ARM64 i ARMv7, tworzy sumy kontrolne i publikuje pliki w GitHub Releases.
 
-Ten sam klucz trzeba zachować przez kolejne aktualizacje. Po pierwszym wydaniu sprawdź instalację, a po następnym aktualizację na telefonie oraz pobranie z GHCR bez logowania, jeśli pakiet ma być publiczny.
+Ten sam klucz trzeba zachować przez kolejne aktualizacje. Po pierwszym wydaniu sprawdź instalację, a po następnym aktualizację na telefonie.

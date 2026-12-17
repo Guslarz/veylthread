@@ -6,8 +6,6 @@ Potrzebujesz telefonu z Androidem 10 lub nowszym, Raspberry Pi OS Desktop oraz w
 
 Otwórz **Releases** w repozytorium Veylthread. Z jednego wydania pobierz APK, właściwe archiwum serwera i `SHA256SUMS`. Na Pi polecenie `uname -m` zwróci zwykle `aarch64` dla ARM64 lub `armv7l` dla ARMv7. Na Raspberry Pi 5 z 64-bitowym Raspberry Pi OS wybierz ARM64. W katalogu z pobranymi plikami możesz je sprawdzić przez `sha256sum -c --ignore-missing SHA256SUMS`.
 
-Te same pliki są w GitHub Packages. Z komputera z zainstalowanym ORAS pobierzesz je poleceniem `oras pull ghcr.io/OWNER/REPOSITORY:TAG`, podstawiając właściciela, nazwę repozytorium małymi literami i tag. Pakiet prywatny wymaga uwierzytelnienia.
-
 ## Raspberry Pi
 
 W przykładzie zastąp `VERSION` numerem wydania bez `v` i w razie potrzeby wybierz `armv7`.

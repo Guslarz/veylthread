@@ -19,7 +19,6 @@ jobs:
     runs-on: ubuntu-24.04
     permissions:
       contents: write
-      packages: write
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -46,10 +45,6 @@ jobs:
           java-version: '17'
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6
         if: steps.version.outputs.published != 'true'
-      - uses: oras-project/setup-oras@22ce207df3b08e061f537244349aac6ae1d214f6 # v1
-        if: steps.version.outputs.published != 'true'
-        with:
-          version: 1.3.0
       - name: Install Android SDK
         uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4
         if: steps.version.outputs.published != 'true'
@@ -82,7 +77,7 @@ jobs:
           cp android/app/build/outputs/apk/release/app-release.apk "$apk"
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify "$apk"
           (cd dist && sha256sum -- *.apk *.tar.gz > SHA256SUMS)
-      - name: Publish to GitHub Packages and GitHub Releases
+      - name: Publish to GitHub Releases
         if: steps.version.outputs.published != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
@@ -90,15 +85,8 @@ jobs:
         run: |
           set -o pipefail
           tag="$GITHUB_REF_NAME"
-          package="ghcr.io/${GITHUB_REPOSITORY,,}:$tag"
           if ! gh release view "$tag" > /dev/null 2>&1; then
             gh release create "$tag" --verify-tag --draft --generate-notes
           fi
           gh release upload "$tag" --clobber -- *.apk *.tar.gz SHA256SUMS
-          printf '%s' "$GH_TOKEN" | oras login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-          oras push "$package" --artifact-type application/vnd.veylthread.release.v1 \
-            --annotation "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
-            --annotation "org.opencontainers.image.revision=$GITHUB_SHA" \
-            --annotation "org.opencontainers.image.version=${tag#v}" \
-            *.apk *.tar.gz SHA256SUMS
           gh release edit "$tag" --draft=false
