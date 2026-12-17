@@ -11,9 +11,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
+import androidx.core.content.edit
 import com.guslarz.veylthread.android.connection.DiscoveredPairingStore
 import com.guslarz.veylthread.android.connection.Discovery
 import com.guslarz.veylthread.android.connection.PreferencesPairingStore
@@ -22,6 +25,7 @@ import com.guslarz.veylthread.android.connection.TlsSession
 import kotlinx.coroutines.Dispatchers
 
 private const val LAN_PERMISSION = "android.permission.ACCESS_LOCAL_NETWORK"
+private const val TOUCHPAD_SENSITIVITY = "touchpad_sensitivity"
 
 class MainActivity : ComponentActivity() {
     private lateinit var remote: Remote
@@ -43,6 +47,7 @@ class MainActivity : ComponentActivity() {
         )
         val pairings = DiscoveredPairingStore(this)
         discovery = Discovery(this, pairings, { remote.probe(it, pairings) }, remote::stopProbe)
+        val inputPreferences = getSharedPreferences("input_settings", MODE_PRIVATE)
         setContent {
             MaterialTheme(
                 colorScheme = darkColorScheme(
@@ -56,6 +61,9 @@ class MainActivity : ComponentActivity() {
             ) {
                 val connection by remote.state.collectAsState()
                 val probeStatus by remote.probeStatus.collectAsState()
+                var touchpadSensitivity by remember {
+                    mutableIntStateOf(inputPreferences.getInt(TOUCHPAD_SENSITIVITY, 100))
+                }
                 VeylthreadScreen(
                     connection = connection,
                     permissionDenied = permissionDenied,
@@ -71,6 +79,11 @@ class MainActivity : ComponentActivity() {
                         if (permissionAllowed()) remote.connect(address, code) else discover()
                     },
                     disconnect = remote::disconnect,
+                    touchpadSensitivity = touchpadSensitivity,
+                    onTouchpadSensitivityChange = { percent ->
+                        touchpadSensitivity = percent
+                        inputPreferences.edit { putInt(TOUCHPAD_SENSITIVITY, percent) }
+                    },
                     send = remote::send,
                 )
             }
