@@ -42,6 +42,18 @@ Each message is a UTF-8 JSON object terminated by an LF. The maximum message siz
 
 After receiving `ready`, the client sends a `ping` every 3 seconds. Each side closes the connection after 12 seconds without receiving a message. The server releases held buttons before accepting a new session. A `key` message presses and releases the key and its modifiers in a single event.
 
+## Android touchpad scrolling
+
+[Issue #14](https://github.com/Guslarz/veylthread/issues/14)
+
+A vertical two-finger swipe on the connected Android touchpad sends signed `scroll` steps. Swiping up scrolls up and swiping down scrolls down. Small movements accumulate during a gesture, including movement from a finger already on the pad when the second finger lands. The first scroll step uses Android's touch slop, so a short swipe can scroll. A two-finger tap still sends a right-click, and lifting the fingers after a scroll leaves the pointer in place and sends no click.
+
+### Acceptance criteria
+
+- Connect the Android app to the Raspberry Pi and place the pointer over a scrollable window with room to scroll in both directions. Open **Touchpad** and swipe vertically with two fingers in each direction. Verify that the window scrolls in the corresponding direction without moving the pointer or clicking.
+- Tap with two fingers and verify that the window receives a right-click. Swipe with one finger and verify that the pointer moves.
+- In automated checks, verify that short movements accumulate and scroll in both directions, that each command stays within the protocol range, and that positive and negative values map to vertical wheel events on the server.
+
 ## Search status in the Android app
 
 [Issue #11](https://github.com/Guslarz/veylthread/issues/11)
