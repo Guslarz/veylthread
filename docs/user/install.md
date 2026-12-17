@@ -30,26 +30,33 @@ sudo ./install.sh
 
 Run the installer with `sudo` from the account used on the Linux desktop. Pairing notifications appear in that account's desktop session. If you install from a root shell, set `VEYLTHREAD_DESKTOP_USER` to the desktop account. If the host has a firewall, allow mDNS on UDP port 5353 and connections from the local network to the server's TCP port, which defaults to 47717. For text entry, select the **Polish** layout with the default variant in the desktop keyboard settings.
 
-## Android
+## Install and pair on Android
 
 1. Open the APK on your phone. If prompted, allow the app you used to open it, such as Files, to install from that source. If the device installer restricts installation from files, enable USB debugging and use `adb install path/to/app.apk`.
 2. Open Veylthread and grant local network permission if prompted. Select the server from the list. A notification on the Linux desktop shows a six-digit code. Enter it within one minute and tap **Pair and connect**. If the code expires, tap **Request code**. Each code can authorize one pairing.
-3. On the **Touchpad** screen, swipe to move the pointer, tap with one or two fingers to click, and swipe with two fingers to scroll. To drag, hold a finger down before moving it.
-4. On the **Keyboard** screen, choose a mode.
-   - **Live** opens the Android keyboard. As you type, characters appear in the active field on the Linux desktop. If you dismiss the keyboard, tap **Show keyboard** to reopen it.
-   - **Manual** opens a QWERTY keyboard in landscape. Select keys such as **Ctrl** and **A**, then tap **Send** to press them together on the Linux desktop or **Save** to store the combination.
-   - **Shortcuts** lists saved shortcuts. Tap a shortcut to run it. **Add shortcut** opens the keyboard so you can select keys. Use **Move up**, **Move down**, and **Remove** to manage the list.
-5. If you lock the phone or switch apps while connected, Veylthread reconnects to the same server when you return. After tapping **Disconnect**, use **Connect** or select the server marked **Paired** to connect again. If automatic reconnection fails, select the paired server to use its current address.
-
-To adjust how far the pointer moves with each swipe or drag, open **Settings** and change **Touchpad sensitivity**. The default is 100%. The app saves the setting automatically and applies it to your next gesture.
 
 The progress bar on the connection screen shows that discovery is running. Tap **Stop search** to stop it or **Find servers** to start again. You can select servers from the list while discovery runs.
 
-To connect manually, tap **Connect by address** and enter the server address. Run `sudo veylthread-server pairing-code` on the Linux host to get the long code for this mode. If the server uses a custom configuration, pass the same path with `--config`. This code grants remote input access. Transfer it directly to the phone and keep it private.
+### Connect by address
+
+On the phone, tap **Connect by address**. Enter the Linux host's IP address or hostname. If the server uses a different port, include it, for example `192.168.1.25:48000`. On the Linux host, run `sudo veylthread-server pairing-code` to get the long code. If the server uses a custom configuration, pass the same path with `--config`. Enter the code on the phone and tap **Connect**. The code grants remote input access, so transfer it directly to the phone and keep it private.
+
+## Control the desktop
+
+- **Touchpad**. Swipe with one finger to move the pointer. Tap with one finger to left-click or two fingers to right-click. Swipe vertically with two fingers to scroll. To drag, hold one finger down before moving it, then lift it to release.
+- **Keyboard → Live**. Type with the Android keyboard in the active field on the Linux desktop. Live supports printable ASCII, Polish letters, tabs, and newlines with the **Polish** desktop keyboard layout. Use the arrow keys, Esc, Tab, Enter, and Backspace buttons on the phone. For Ctrl+A, select **Ctrl** and type `a`. The modifier clears after the key is sent. If you dismiss the Android keyboard, tap **Show keyboard** to reopen it.
+- **Keyboard → Manual**. Select keys on the full QWERTY keyboard, then tap **Send** to press them together on the desktop or **Save** to store the combination.
+- **Keyboard → Shortcuts**. Tap a saved combination to run it. Use **Add shortcut** to create one and **Move up**, **Move down**, or **Remove** to manage the list. The order is saved on the phone.
+
+Open **Settings → Touchpad sensitivity** to adjust how far the pointer moves with each swipe or drag. The default is 100%. The app saves the setting and applies it to the next gesture.
+
+If you lock the phone or switch apps while connected, Veylthread reconnects to the same server when you return. After tapping **Disconnect**, use **Connect** or select the server marked **Paired** to connect again. If automatic reconnection fails, select the paired server to use its current address. For a manually configured server whose address changed, open **Connection → Connect by address**, then enter the new address and the long code again.
 
 ## Updates and troubleshooting
 
-Update the server to send key combinations from **Manual** and **Shortcuts**. Run the installer from the new server archive. It preserves the server identity in `/etc/veylthread/server.json`. On the phone, open the new APK signed with the same key. Pairings are stored on the Linux host in `/var/lib/veylthread` and in the app.
+Run the installer from the new server archive using the same desktop account. It preserves the server identity in `/etc/veylthread/server.json` and the saved pairings in `/var/lib/veylthread`. On the phone, open the new APK with the same application ID and signing key to keep saved pairings and shortcuts.
+
+If **Send** is unavailable in Manual or Shortcuts while connected, update the server to a release that supports key combinations.
 
 Android installs `com.guslarz.veylthread` as a separate app alongside the older `io.veylthread.android` app. Select the server and pair the new app. The same applies to the debug variants, whose package IDs end in `.debug`.
 

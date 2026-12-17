@@ -36,11 +36,15 @@ Each message is a UTF-8 JSON object terminated by an LF. The maximum message siz
 | Client → server | `button` | `button` is `left` or `right`. `action` is `down`, `up`, or `tap`. |
 | Client → server | `key` | `key` is `a`–`z`, `escape`, `tab`, `enter`, `backspace`, `delete`, `space`, `left`, `right`, `up`, or `down`. Optional `mods` may contain `ctrl`, `alt`, or `shift`. |
 | Client → server | `chord` | `keys` is a nonempty array of distinct [key names](#key-combinations). The client sends this message only after receiving `chords: true`. |
-| Client → server | `text` | `text` contains 1 to 64 characters from the set described in the [MVP specification](mvp.md#behavior). |
+| Client → server | `text` | `text` contains 1 to 64 characters from the [supported character set](#text-input). |
 | Client → server | `ping` | No additional fields. |
 | Server → client | `pong` | No additional fields. |
 
-After receiving `ready`, the client sends a `ping` every 3 seconds. Each side closes the connection after 12 seconds without receiving a message. The server releases held buttons before accepting a new session. A `key` message presses and releases the key and its modifiers in a single event.
+After receiving `ready`, the client sends a `ping` every 3 seconds. Each side closes the connection after 12 seconds without receiving a message. The server accepts one active input session at a time and releases held buttons when that session ends. A `key` message presses and releases the key and its modifiers in a single event.
+
+## Text input
+
+The `text` message supports printable ASCII (U+0020 through U+007E), Polish letters (`ąćęłńóśźżĄĆĘŁŃÓŚŹŻ`), tab, and newline. The server translates characters into key events for the **Polish** keyboard layout (XKB `pl`, default variant). A message containing an unsupported character is rejected before emitting any input for that message.
 
 ## Android foreground reconnection
 
@@ -93,7 +97,7 @@ The server validates the entire array before sending any events to the input dev
 
 ## Android Keyboard modes
 
-- **Live** opens the Android system keyboard when the user enters the mode with an active connection. Supported characters appear on the Pi immediately, including while the input method editor (IME) composes a word. The phone shows the keyboard and controls. After dismissing the system keyboard, the user can reopen it with **Show keyboard**. The app sends edits at the end of the text as Backspace events followed by the replacement text. Live uses the [MVP character set](mvp.md#behavior) and retains the original key buttons and modifier toggles.
+- **Live** opens the Android system keyboard when the user enters the mode with an active connection. Supported characters appear on the Pi immediately, including while the input method editor (IME) composes a word. The phone shows the keyboard and controls. After dismissing the system keyboard, the user can reopen it with **Show keyboard**. The app sends edits at the end of the text as Backspace events followed by the replacement text. Live uses the [supported character set](#text-input) and provides key buttons and one-shot modifier toggles.
 - **Shortcuts** shows locally saved key combinations in the user's chosen order. Users can run or remove shortcuts, move them up or down one place, or select **Add shortcut** to create one. The list and its order persist across app restarts.
 - **Manual** requests landscape orientation and shows a full QWERTY keyboard with digits, punctuation, function keys, modifiers, arrow keys, and navigation keys. Leaving the mode restores the system's default orientation. If the system keeps the current window orientation, as it can on [large screens running Android 17](https://developer.android.com/develop/adaptive-apps/guides/app-orientation-aspect-ratio-resizability), the keyboard remains available in a scrollable view. Tapping a key toggles its selection. **Send** sends the selected keys in a single `chord`. **Save** adds the combination to the end of the shortcut list if it is new. Both actions require at least one key and preserve the selection.
 - Sending key combinations requires an active connection to a server that supports `chord`. Creating and organizing shortcuts is available without that connection. Switching modes and rotating the screen when entering Manual preserve the active connection.
