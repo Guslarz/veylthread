@@ -46,13 +46,22 @@ On the phone, tap **Connect by address**. Enter the Linux host's IP address or h
 - **Keyboard → Manual**. Select keys on the full QWERTY keyboard, then tap **Send** to press them together on the desktop or **Save** to store the combination.
 - **Keyboard → Shortcuts**. Tap a saved combination to run it. Use **Add shortcut** to create one and **Move up**, **Move down**, or **Remove** to manage the list. The order is saved on the phone.
 
-Open **Settings → Touchpad sensitivity** to adjust how far the pointer moves with each swipe or drag. The default is 100%. The app saves the setting and applies it to the next gesture.
+Open **Settings → Touchpad** and adjust **Sensitivity** to change how far the pointer moves with each swipe or drag. The default is 100%. The app saves the setting and applies it to the next gesture.
 
 If you lock the phone or switch apps while connected, Veylthread reconnects to the same server when you return. After tapping **Disconnect**, use **Connect** or select the server marked **Paired** to connect again. If automatic reconnection fails, select the paired server to use its current address. For a manually configured server whose address changed, open **Connection → Connect by address**, then enter the new address and the long code again.
 
 ## Updates and troubleshooting
 
-Run the installer from the new server archive using the same desktop account. It preserves the server identity in `/etc/veylthread/server.json` and the saved pairings in `/var/lib/veylthread`. On the phone, open the new APK with the same application ID and signing key to keep saved pairings and shortcuts.
+On Android, open **Settings → About** to see the installed version. The app checks automatically when you open it. You can also tap **Check for updates**. When the app finds a newer release, tap **Install Veylthread** with the displayed version. If Android asks you to allow installs from Veylthread, grant permission, return to the app and tap **Install Veylthread** again. Confirm the update in Android's installer. Saved pairings and shortcuts carry over.
+
+On Linux, the bundled installer enables a daily update check through `veylthread-update.timer`. It downloads the matching executable from GitHub Releases and restarts the running Veylthread service when a new release is installed. This briefly interrupts remote control. The server identity and saved pairings carry over. To run a check immediately or see its result:
+
+```sh
+sudo systemctl start veylthread-update.service
+journalctl -u veylthread-update.service -n 30 --no-pager
+```
+
+For an older Linux installation, run `sudo ./install.sh` from the new server archive once, using the same desktop account, to activate the timer. Install the new signed APK once on Android to activate its update checks. You can also use those manual steps for later releases.
 
 If **Send** is unavailable in Manual or Shortcuts while connected, update the server to a release that supports key combinations.
 

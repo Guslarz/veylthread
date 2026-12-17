@@ -6,6 +6,9 @@ if (( EUID != 0 )); then
     exit 1
 fi
 
+exec 9>/usr/local/bin/.veylthread-install.lock
+flock 9
+
 package_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 if ! getent group veylthread >/dev/null; then
     groupadd --system veylthread
@@ -26,7 +29,7 @@ printf '[Service]\nUser=%s\n' "$desktop_user" > /etc/systemd/system/veylthread.s
 
 install -d -o root -g veylthread -m 0750 /etc/veylthread
 install -m 0755 "$package_dir/veylthread-server" /usr/local/bin/veylthread-server
-install -m 0644 "$package_dir/veylthread.service" /etc/systemd/system/
+install -m 0644 "$package_dir"/veylthread{.service,-update.service,-update.timer} /etc/systemd/system/
 install -m 0644 "$package_dir/70-veylthread.rules" /etc/udev/rules.d/
 printf '%s\n' uinput > /etc/modules-load.d/veylthread.conf
 
@@ -46,3 +49,4 @@ udevadm settle
 systemctl daemon-reload
 systemctl enable veylthread.service
 systemctl restart veylthread.service
+systemctl enable --now veylthread-update.timer
