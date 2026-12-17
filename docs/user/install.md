@@ -15,8 +15,6 @@ Open **Releases** in the Veylthread repository. Download the APK, the appropriat
 
 In the download directory, run `sha256sum -c --ignore-missing SHA256SUMS` to verify the files.
 
-The same files are available in GitHub Packages. On a computer with ORAS installed, run `oras pull ghcr.io/OWNER/REPOSITORY:TAG` with the owner, the lowercase repository name, and the release tag. Private packages require authentication.
-
 ## Example installation on Raspberry Pi OS Desktop
 
 This example uses a Raspberry Pi 5 running 64-bit Raspberry Pi OS Desktop and the ARM64 archive. Replace `VERSION` with the release version without the leading `v`. If you downloaded the ARMv7 archive, replace `arm64` with `armv7` in both commands.

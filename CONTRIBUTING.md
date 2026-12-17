@@ -40,8 +40,8 @@ Use the same signing key for every update of the same Android package.
 ## Publish a release
 
 1. In **Actions → Release → Run workflow**, select the `master` branch and set `bump` to `patch`, `minor` (the default), or `major`. The workflow increments the highest valid version tag in the repository. If there are no version tags, it starts at `v0.0.0`, so the default produces `v0.1.0`.
-2. GitHub Actions runs `verify`, signs the APK, builds the ARM64 and ARMv7 server archives, and generates checksums. After the build succeeds, it creates the new tag and publishes the files to GHCR and GitHub Releases. The workflow token needs the `packages: write` permission. For public distribution, change the GHCR package visibility after the first publication. Package visibility is set independently of repository visibility.
+2. GitHub Actions runs `verify`, signs the APK, builds the ARM64 and ARMv7 server archives, and generates checksums. After the build succeeds, it creates the new tag and publishes the files to GitHub Releases.
 
 The tag sets the version for both the client and the server. The Android version code is `MAJOR * 1000000 + MINOR * 1000 + PATCH + 1`. The [version.sh](scripts/version.sh) script enforces the format and range.
 
-Download the APK, a server archive, and `SHA256SUMS` from the published tag and verify the checksums. Confirm that GitHub Releases and GHCR provide the same files. Run the [device acceptance checks](docs/spec/system.md#device-acceptance-checks) with the release artifacts, including a clean install and an upgrade from the previous release when available. For a public GHCR package, test downloading without signing in.
+Download the APK, a server archive, and `SHA256SUMS` from GitHub Releases for the published tag and verify the checksums. Run the [device acceptance checks](docs/spec/system.md#device-acceptance-checks) with the release artifacts, including a clean install and an upgrade from the previous release when available.
