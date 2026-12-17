@@ -63,6 +63,8 @@ internal fun VeylthreadScreen(
     connect: (Server, String) -> Unit,
     connectManually: (String, String) -> Unit,
     disconnect: () -> Unit,
+    touchpadSensitivity: Int,
+    onTouchpadSensitivityChange: (Int) -> Unit,
     send: (InputCommand) -> Unit,
 ) {
     var keyboard by rememberSaveable { mutableStateOf(false) }
@@ -70,6 +72,7 @@ internal fun VeylthreadScreen(
     var setup by rememberSaveable { mutableStateOf(true) }
     var selected by rememberSaveable { mutableStateOf<String?>(null) }
     var manualConnection by rememberSaveable { mutableStateOf(false) }
+    var settingsOpen by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(connection.connected) {
         if (connection.connected) setup = false
     }
@@ -83,8 +86,9 @@ internal fun VeylthreadScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             if (!compact) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("Veylthread", style = MaterialTheme.typography.headlineSmall)
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Veylthread", Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall)
+                    TextButton(onClick = { settingsOpen = true }) { Text("Settings") }
                     TextButton(onClick = { setup = !setup }) { Text(if (setup) "Done" else "Connection") }
                 }
                 Text(
@@ -167,10 +171,18 @@ internal fun VeylthreadScreen(
                         modifier = Modifier.weight(1f).fillMaxWidth(),
                     )
                 } else {
-                    Touchpad(Modifier.weight(1f).fillMaxWidth(), connection.connected, send)
+                    Touchpad(
+                        modifier = Modifier.weight(1f).fillMaxWidth(),
+                        enabled = connection.connected,
+                        sensitivity = touchpadSensitivity / 100f,
+                        send = send,
+                    )
                 }
             }
         }
+    }
+    if (settingsOpen) {
+        InputSettings(touchpadSensitivity, onTouchpadSensitivityChange) { settingsOpen = false }
     }
 }
 

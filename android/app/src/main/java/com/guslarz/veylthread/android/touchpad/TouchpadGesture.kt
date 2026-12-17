@@ -11,6 +11,7 @@ internal class TouchpadGesture(
     private val slop: Float,
     private val scrollStep: Float,
     private val density: Float,
+    private val sensitivity: Float,
     private val send: (InputCommand) -> Unit,
 ) {
     private var moved = false
@@ -53,8 +54,8 @@ internal class TouchpadGesture(
     fun move(dx: Float, dy: Float) {
         if (usedTwoFingers || (!moving && sqrt(dx * dx + dy * dy) <= slop)) return
         moved = true
-        remainderX += dx / density
-        remainderY += dy / density
+        remainderX += dx / density * sensitivity
+        remainderY += dy / density * sensitivity
         var x = remainderX.roundToInt()
         var y = remainderY.roundToInt()
         remainderX -= x.toFloat()

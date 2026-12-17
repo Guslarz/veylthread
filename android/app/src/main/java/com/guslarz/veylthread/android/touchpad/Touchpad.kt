@@ -20,8 +20,9 @@ import androidx.compose.ui.unit.dp
 import com.guslarz.veylthread.android.input.InputCommand
 
 @Composable
-internal fun Touchpad(modifier: Modifier, enabled: Boolean, send: (InputCommand) -> Unit) {
+internal fun Touchpad(modifier: Modifier, enabled: Boolean, sensitivity: Float, send: (InputCommand) -> Unit) {
     val dispatch by rememberUpdatedState(send)
+    val currentSensitivity by rememberUpdatedState(sensitivity)
     val gestures = if (enabled) {
         Modifier.pointerInput(Unit) {
             val slop = viewConfiguration.touchSlop
@@ -31,7 +32,7 @@ internal fun Touchpad(modifier: Modifier, enabled: Boolean, send: (InputCommand)
                 val down = awaitFirstDown()
                 down.consume()
                 val deadline = SystemClock.uptimeMillis() + longPress
-                val gesture = TouchpadGesture(slop, scrollStep, density) { dispatch(it) }
+                val gesture = TouchpadGesture(slop, scrollStep, density, currentSensitivity) { dispatch(it) }
                 try {
                     while (true) {
                         val packet = if (gesture.waitingForLongPress) {
