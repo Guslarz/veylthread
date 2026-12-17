@@ -49,6 +49,7 @@ internal class Remote(
 
     private val scope = CoroutineScope(SupervisorJob() + dispatcher)
     private var current: Attempt? = null
+    private var reconnectAction: (() -> Unit)? = null
     private val connection = MutableStateFlow(ConnectionState(store.load().address))
     val state = connection.asStateFlow()
 
@@ -70,11 +71,20 @@ internal class Remote(
             return
         }
 
+        connectManual(destination, pairing, SavedPairing(enteredAddress, resolvedCode))
+    }
+
+    private fun connectManual(destination: RemoteAddress, pairing: PairingCode, saved: SavedPairing) {
         val session = openSession()
-        start(session, { ready -> session.run(destination, pairing, ready) }) {
-            store.save(SavedPairing(enteredAddress, resolvedCode))
-            enteredAddress
-        }
+        start(
+            session,
+            run = { ready -> session.run(destination, pairing, ready) },
+            reconnect = { connectManual(destination, pairing, saved) },
+            save = {
+                store.save(saved)
+                saved.address
+            },
+        )
     }
 
     fun connect(server: Server, code: String, pairings: DiscoveredPairingStore) {
@@ -83,8 +93,17 @@ internal class Remote(
             return
         }
         disconnect()
+        connectDiscovered(server, code, pairings)
+    }
+
+    private fun connectDiscovered(server: Server, code: String, pairings: DiscoveredPairingStore) {
         val session = TlsSession()
-        start(session, { ready -> session.run(server, code, pairings, ready) }) { store.load().address }
+        start(
+            session,
+            run = { ready -> session.run(server, code, pairings, ready) },
+            reconnect = { connectDiscovered(server, "", pairings) },
+            save = { store.load().address },
+        )
     }
 
     private val probes = mutableMapOf<String, Attempt>()
@@ -124,6 +143,7 @@ internal class Remote(
     private fun start(
         session: RemoteSession,
         run: suspend (suspend (Boolean) -> Unit) -> Unit,
+        reconnect: () -> Unit,
         save: () -> String,
     ) {
         val job = scope.launch(start = CoroutineStart.LAZY) {
@@ -131,8 +151,10 @@ internal class Remote(
                 run { supportsChords ->
                     withContext(dispatcher) {
                         if (current?.session === session) {
+                            val savedAddress = save()
+                            reconnectAction = reconnect
                             connection.value = ConnectionState(
-                                savedAddress = save(),
+                                savedAddress = savedAddress,
                                 status = "Connected",
                                 phase = ConnectionPhase.CONNECTED,
                                 supportsChords = supportsChords,
@@ -150,6 +172,7 @@ internal class Remote(
                 session.stop()
                 if (current?.session === session) {
                     current = null
+                    reconnectAction = null
                     connection.value = connection.value.copy(phase = ConnectionPhase.DISCONNECTED, supportsChords = false)
                 }
             }
@@ -169,12 +192,21 @@ internal class Remote(
         }
     }
 
-    fun disconnect() {
+    fun resume() {
+        if (current == null) reconnectAction?.invoke()
+    }
+
+    fun suspendConnection() {
         val attempt = current
         current = null
         attempt?.session?.stop()
         attempt?.job?.cancel()
         update("Disconnected")
+    }
+
+    fun disconnect() {
+        reconnectAction = null
+        suspendConnection()
     }
 
     fun dispose() {
