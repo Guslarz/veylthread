@@ -11,7 +11,11 @@ val keystorePath = providers.environmentVariable("VEYLTHREAD_KEYSTORE").orNull
 
 android {
     namespace = "com.guslarz.veylthread.android"
-    compileSdk = 37
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 1
+        }
+    }
     defaultConfig {
         applicationId = "com.guslarz.veylthread"
         minSdk = 29
