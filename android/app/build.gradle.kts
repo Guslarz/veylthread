@@ -1,6 +1,6 @@
 plugins {
     id("com.android.application") version "9.2.0"
-    id("org.jetbrains.kotlin.plugin.compose") version "2.2.10"
+    id("org.jetbrains.kotlin.plugin.compose") version "2.5.0"
 }
 
 group = "com.guslarz.veylthread"
