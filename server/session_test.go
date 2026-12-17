@@ -125,6 +125,23 @@ func TestInputMapping(t *testing.T) {
 	}
 }
 
+func TestScrollInput(t *testing.T) {
+	session := inputSession{}
+	for _, steps := range []int{1, -1, 10, -10} {
+		actual, ok := session.events(message{Type: "scroll", Y: steps})
+		expected := []event{{evRel, relWheel, int32(steps)}, syncEvent}
+		if !ok || !reflect.DeepEqual(actual, expected) {
+			t.Errorf("scroll %d: want %v, got %v", steps, expected, actual)
+		}
+	}
+	for _, steps := range []int{11, -11} {
+		actual, ok := session.events(message{Type: "scroll", Y: steps})
+		if ok || len(actual) != 0 {
+			t.Errorf("out-of-range scroll %d produced %v", steps, actual)
+		}
+	}
+}
+
 func TestPinnedTLSSession(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "server.json")
 	if err := createConfig(path); err != nil {

@@ -10,7 +10,7 @@ class TouchpadGestureTest {
     private val send: (InputCommand) -> Unit = { commands.add(it) }
 
     @Test
-    fun touchpadDistinguishesTapsAndScrollingAtAnySensitivity() {
+    fun touchpadDistinguishesOneAndTwoFingerTapsAtDifferentSensitivities() {
         for (sensitivity in listOf(0.5f, 1f, 2f)) {
             commands.clear()
             gesture(sensitivity).apply {
@@ -19,25 +19,45 @@ class TouchpadGestureTest {
                 release(1f)
             }
             gesture(sensitivity).apply {
-                scroll(null)
-                release(1f)
-            }
-            gesture(sensitivity).apply {
-                scroll(9f)
-                scroll(246f)
+                scroll(0f)
                 scroll(1f)
                 release(1f)
             }
             assertEquals(
-                listOf(
-                    InputCommand.Click(right = false),
-                    InputCommand.Click(right = true),
-                    InputCommand.Scroll(-10),
-                    InputCommand.Scroll(-2),
-                ),
+                listOf(InputCommand.Click(right = false), InputCommand.Click(right = true)),
                 commands,
             )
         }
+    }
+
+    @Test
+    fun shortTwoFingerSwipesScrollInBothDirectionsWithoutMovingOrClicking() {
+        for (sensitivity in listOf(0.5f, 1f, 2f)) {
+            for (direction in listOf(-1, 1)) {
+                val gesture = gesture(sensitivity)
+                gesture.scroll(direction * 1.5f)
+                assertTrue(commands.isEmpty())
+                gesture.scroll(direction * 1.5f)
+                gesture.scroll(direction * 2f)
+                gesture.move(30f, 35f)
+                gesture.release(1f)
+                assertEquals(listOf(InputCommand.Scroll(-direction)), commands)
+                commands.clear()
+            }
+        }
+    }
+
+    @Test
+    fun twoFingerScrollPreservesRemainingDistanceAcrossBoundedCommands() {
+        val gesture = gesture()
+        gesture.scroll(9f)
+        gesture.scroll(232f)
+        gesture.scroll(1f)
+
+        assertEquals(
+            listOf(InputCommand.Scroll(-1), InputCommand.Scroll(-10), InputCommand.Scroll(-2)),
+            commands,
+        )
     }
 
     @Test
