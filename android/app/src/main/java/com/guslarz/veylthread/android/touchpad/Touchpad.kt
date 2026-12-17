@@ -3,6 +3,7 @@ package com.guslarz.veylthread.android.touchpad
 import android.os.SystemClock
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculatePan
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -45,19 +46,14 @@ internal fun Touchpad(modifier: Modifier, enabled: Boolean, send: (InputCommand)
                             continue
                         }
                         if (packet.changes.any { it.isConsumed }) break
-                        val active = packet.changes.filter { it.pressed }
+                        val activeCount = packet.changes.count { it.pressed }
                         val primary = packet.changes.firstOrNull { it.id == down.id }
-                        if (active.isEmpty()) {
+                        if (activeCount == 0) {
                             gesture.release(primary?.position?.minus(down.position)?.getDistance() ?: 0f)
                             break
                         }
-                        if (active.size >= 2 && !gesture.dragging) {
-                            val (first, second) = active
-                            val delta = if (first.previousPressed && second.previousPressed) {
-                                ((first.position.y - first.previousPosition.y).toDouble() +
-                                    (second.position.y - second.previousPosition.y)).toFloat() / 2
-                            } else null
-                            gesture.scroll(delta)
+                        if (activeCount >= 2 && !gesture.dragging) {
+                            gesture.scroll(packet.calculatePan().y)
                         } else if (primary?.pressed == true) {
                             val origin = if (gesture.moving) primary.previousPosition else down.position
                             val delta = primary.position - origin

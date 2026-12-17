@@ -15,7 +15,8 @@ internal class TouchpadGesture(
 ) {
     private var moved = false
     private var usedTwoFingers = false
-    private var scroll = 0f
+    private var scrollDistance = 0f
+    private var nextScrollStep = minOf(slop, scrollStep)
     private var remainderX = 0f
     private var remainderY = 0f
 
@@ -35,16 +36,18 @@ internal class TouchpadGesture(
         }
     }
 
-    fun scroll(delta: Float?) {
+    fun scroll(delta: Float) {
         usedTwoFingers = true
-        if (delta == null) return
-        scroll += delta
-        if (abs(scroll) >= scrollStep) {
-            val ticks = (scroll / scrollStep).toInt().coerceIn(-MAX_SCROLL, MAX_SCROLL)
-            send(InputCommand.Scroll(-ticks))
-            scroll -= ticks * scrollStep
-            moved = true
-        }
+        scrollDistance += delta
+        val distance = abs(scrollDistance)
+        if (distance == 0f || distance < nextScrollStep) return
+
+        val direction = if (scrollDistance > 0f) 1 else -1
+        val ticks = (1 + ((distance - nextScrollStep) / scrollStep).toInt()).coerceAtMost(MAX_SCROLL)
+        send(InputCommand.Scroll(-direction * ticks))
+        scrollDistance -= direction * (nextScrollStep + (ticks - 1) * scrollStep)
+        nextScrollStep = scrollStep
+        moved = true
     }
 
     fun move(dx: Float, dy: Float) {
