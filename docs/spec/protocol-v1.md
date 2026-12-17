@@ -46,6 +46,20 @@ After receiving `ready`, the client sends a `ping` every 3 seconds. Each side cl
 
 The `text` message supports printable ASCII (U+0020 through U+007E), Polish letters (`ąćęłńóśźżĄĆĘŁŃÓŚŹŻ`), tab, and newline. The server translates characters into key events for the **Polish** keyboard layout (XKB `pl`, default variant). A message containing an unsupported character is rejected before emitting any input for that message.
 
+## Android foreground reconnection
+
+[Issue #13](https://github.com/Guslarz/veylthread/issues/13)
+
+When the Android activity goes to the background, the client closes the input session. When the same activity returns to the foreground with local network access, the client automatically opens a new session to the server that was connected before it went into the background. Discovered servers use their previous endpoint, pinned identity, and saved token. Manual connections use their previous address and pairing credentials. Input becomes available after the server replies with `ready`.
+
+Tapping **Disconnect** cancels the session and any pending reconnect. A fresh launch or a connection that has yet to reach `ready` does not trigger a reconnect. If the automatic attempt fails, the connection screen reports the error and lets the user connect again.
+
+### Acceptance criteria
+
+- Connect to a paired server from the discovery list. Lock and unlock the phone, then separately switch to another app and return. In each case, verify that the same server reconnects without tapping **Connect** or entering a code, and that the touchpad works.
+- Repeat with a server connected by address. Tap **Disconnect**, then leave and return to the app. Verify that it stays disconnected.
+- Take the server offline while the app is in the background. On return, verify that the app reports the failed attempt and offers the normal connection controls.
+
 ## Android touchpad scrolling
 
 [Issue #14](https://github.com/Guslarz/veylthread/issues/14)

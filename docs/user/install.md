@@ -48,7 +48,9 @@ On the phone, tap **Connect by address**. Enter the Linux host's IP address or h
 - **Keyboard → Manual**. Select keys on the full QWERTY keyboard, then tap **Send** to press them together on the desktop or **Save** to store the combination.
 - **Keyboard → Shortcuts**. Tap a saved combination to run it. Use **Add shortcut** to create one and **Move up**, **Move down**, or **Remove** to manage the list. The order is saved on the phone.
 
-The app disconnects when it goes to the background. When you return, tap **Connect** or select the server marked **Paired**. Discovery uses the server's current network address. For a manually configured server whose address changed, open **Connection → Connect by address**, then enter the new address and the long code again.
+Open **Settings → Touchpad sensitivity** to adjust how far the pointer moves with each swipe or drag. The default is 100%. The app saves the setting and applies it to the next gesture.
+
+If you lock the phone or switch apps while connected, Veylthread reconnects to the same server when you return. After tapping **Disconnect**, use **Connect** or select the server marked **Paired** to connect again. If automatic reconnection fails, select the paired server to use its current address. For a manually configured server whose address changed, open **Connection → Connect by address**, then enter the new address and the long code again.
 
 ## Updates and troubleshooting
 
