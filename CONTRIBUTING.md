@@ -10,7 +10,7 @@ The [system specification](docs/spec/system.md) describes the current behavior a
 
 ## Local verification
 
-Use Linux with Go 1.26.12 for the server and JDK 17 LTS for Android. The Android SDK requires the `platforms;android-37.0` and `build-tools;36.0.0` packages. The Gradle Wrapper selects the Gradle version. Set `ANDROID_HOME` or specify the SDK path in `android/local.properties`.
+Use Linux with Go 1.26.12 for the server and JDK 17 LTS for Android. The Android SDK requires the `platforms;android-37.1` and `build-tools;36.0.0` packages. The Gradle Wrapper selects the Gradle version. Set `ANDROID_HOME` or specify the SDK path in `android/local.properties`.
 
 ```sh
 (cd server && go vet ./... && go test -race ./...)
