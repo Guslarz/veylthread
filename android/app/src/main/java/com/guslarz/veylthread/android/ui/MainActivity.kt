@@ -14,6 +14,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
+import com.guslarz.veylthread.android.connection.DiscoveredPairingStore
+import com.guslarz.veylthread.android.connection.Discovery
 import com.guslarz.veylthread.android.connection.PreferencesPairingStore
 import com.guslarz.veylthread.android.connection.Remote
 import com.guslarz.veylthread.android.connection.TlsSession
@@ -23,12 +25,12 @@ private const val LAN_PERMISSION = "android.permission.ACCESS_LOCAL_NETWORK"
 
 class MainActivity : ComponentActivity() {
     private lateinit var remote: Remote
-    private var pendingConnect: (() -> Unit)? = null
+    private lateinit var discovery: Discovery
+    private var foreground = false
     private var permissionDenied by mutableStateOf(false)
     private val requestLan = registerForActivityResult(ActivityResultContracts.RequestPermission()) { allowed ->
         permissionDenied = !allowed
-        if (allowed) pendingConnect?.invoke()
-        pendingConnect = null
+        if (allowed && foreground) discovery.start()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -39,6 +41,8 @@ class MainActivity : ComponentActivity() {
             Dispatchers.Main.immediate,
             ::TlsSession,
         )
+        val pairings = DiscoveredPairingStore(this)
+        discovery = Discovery(this, pairings, { remote.probe(it, pairings) }, remote::stopProbe)
         setContent {
             MaterialTheme(
                 colorScheme = darkColorScheme(
@@ -51,22 +55,49 @@ class MainActivity : ComponentActivity() {
                 ),
             ) {
                 val connection by remote.state.collectAsState()
-                VeylthreadScreen(connection, permissionDenied, ::connect, remote::disconnect, remote::send)
+                val probeStatus by remote.probeStatus.collectAsState()
+                VeylthreadScreen(
+                    connection = connection,
+                    permissionDenied = permissionDenied,
+                    discoveryPhase = discovery.phase,
+                    servers = discovery.servers,
+                    probeStatus = probeStatus,
+                    isPaired = { pairings.contains(it.id) },
+                    discover = ::discover,
+                    stopSearch = discovery::pause,
+                    probe = { remote.probe(it, pairings) },
+                    connect = { server, code -> remote.connect(server, code, pairings) },
+                    connectManually = { address, code ->
+                        if (permissionAllowed()) remote.connect(address, code) else discover()
+                    },
+                    disconnect = remote::disconnect,
+                    send = remote::send,
+                )
             }
         }
     }
 
-    private fun connect(address: String, code: String) {
-        if (Build.VERSION.SDK_INT < 37 || checkSelfPermission(LAN_PERMISSION) == PackageManager.PERMISSION_GRANTED) {
+    private fun permissionAllowed(): Boolean =
+        Build.VERSION.SDK_INT < 37 || checkSelfPermission(LAN_PERMISSION) == PackageManager.PERMISSION_GRANTED
+
+    private fun discover() {
+        if (permissionAllowed()) {
             permissionDenied = false
-            remote.connect(address, code)
+            discovery.start()
         } else {
-            pendingConnect = { remote.connect(address, code) }
             requestLan.launch(LAN_PERMISSION)
         }
     }
 
+    override fun onStart() {
+        super.onStart()
+        foreground = true
+        if (!permissionDenied || permissionAllowed()) discover()
+    }
+
     override fun onStop() {
+        foreground = false
+        discovery.stop()
         remote.disconnect()
         super.onStop()
     }

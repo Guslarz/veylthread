@@ -15,6 +15,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -31,12 +32,18 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.guslarz.veylthread.android.connection.ConnectionState
+import com.guslarz.veylthread.android.connection.DiscoveryPhase
+import com.guslarz.veylthread.android.connection.Server
 import com.guslarz.veylthread.android.input.InputCommand
 import com.guslarz.veylthread.android.keyboard.Keyboard
 import com.guslarz.veylthread.android.keyboard.KeyboardMode
@@ -46,13 +53,23 @@ import com.guslarz.veylthread.android.touchpad.Touchpad
 internal fun VeylthreadScreen(
     connection: ConnectionState,
     permissionDenied: Boolean,
-    connect: (String, String) -> Unit,
+    discoveryPhase: DiscoveryPhase,
+    servers: List<Server>,
+    probeStatus: Map<String, String>,
+    isPaired: (Server) -> Boolean,
+    discover: () -> Unit,
+    stopSearch: () -> Unit,
+    probe: (Server) -> Unit,
+    connect: (Server, String) -> Unit,
+    connectManually: (String, String) -> Unit,
     disconnect: () -> Unit,
     send: (InputCommand) -> Unit,
 ) {
     var keyboard by rememberSaveable { mutableStateOf(false) }
     var keyboardMode by rememberSaveable { mutableStateOf(KeyboardMode.Live) }
-    var setup by rememberSaveable { mutableStateOf(connection.savedAddress.isBlank()) }
+    var setup by rememberSaveable { mutableStateOf(true) }
+    var selected by rememberSaveable { mutableStateOf<String?>(null) }
+    var manualConnection by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(connection.connected) {
         if (connection.connected) setup = false
     }
@@ -71,17 +88,56 @@ internal fun VeylthreadScreen(
                     TextButton(onClick = { setup = !setup }) { Text(if (setup) "Done" else "Connection") }
                 }
                 Text(
-                    if (permissionDenied) "Allow Nearby devices in Android settings to reach Raspberry Pi."
+                    if (permissionDenied && (!setup || manualConnection)) "Allow Nearby devices in Android settings to reach Raspberry Pi."
                     else connection.status,
                     color = if (connection.connected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
                 )
             }
             if (setup) {
-                ConnectionForm(connection, connect, disconnect)
+                if (!manualConnection) {
+                    DiscoveryStatus(discoveryPhase, permissionDenied, discover, stopSearch)
+                }
+                Column(
+                    Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    if (manualConnection) {
+                        ConnectionForm(connection, connectManually, disconnect)
+                    } else {
+                        for (server in servers) {
+                            val paired = isPaired(server)
+                            OutlinedButton(
+                                onClick = {
+                                    selected = server.id
+                                    if (paired) connect(server, "")
+                                },
+                                modifier = Modifier.fillMaxWidth(),
+                                enabled = !connection.connecting,
+                            ) { Text(if (paired) "${server.name} · Paired" else server.name) }
+                            if (selected == server.id && !paired) {
+                                CodeForm(
+                                    server.id, probeStatus[server.id], connection.connecting,
+                                    { connect(server, it) }, { probe(server) },
+                                )
+                            }
+                        }
+                        if (connection.connected || connection.connecting) {
+                            OutlinedButton(onClick = disconnect) { Text("Disconnect") }
+                        }
+                    }
+                    TextButton(onClick = { manualConnection = !manualConnection }) {
+                        Text(if (manualConnection) "Find servers automatically" else "Connect by address")
+                    }
+                }
             } else {
                 if (!compact && !connection.connected && !connection.connecting) {
                     OutlinedButton(onClick = {
-                        if (connection.savedAddress.isBlank()) setup = true else connect(connection.savedAddress, "")
+                        val server = servers.firstOrNull { it.id == selected }
+                        when {
+                            server != null && isPaired(server) -> connect(server, "")
+                            manualConnection && connection.savedAddress.isNotBlank() -> connectManually(connection.savedAddress, "")
+                            else -> setup = true
+                        }
                     }) { Text("Connect") }
                 }
                 if (!compact) {
@@ -119,6 +175,39 @@ internal fun VeylthreadScreen(
 }
 
 @Composable
+private fun DiscoveryStatus(
+    phase: DiscoveryPhase,
+    permissionDenied: Boolean,
+    discover: () -> Unit,
+    stopSearch: () -> Unit,
+) {
+    val label = if (permissionDenied) "Allow local network access to find servers." else when (phase) {
+        DiscoveryPhase.STARTING -> "Starting search…"
+        DiscoveryPhase.SEARCHING -> "Searching the local network…"
+        DiscoveryPhase.STOPPING -> "Stopping search…"
+        DiscoveryPhase.STOPPED -> "Search stopped."
+        DiscoveryPhase.FAILED -> "Search interrupted."
+    }
+    val searching = !permissionDenied && (phase == DiscoveryPhase.STARTING || phase == DiscoveryPhase.SEARCHING)
+    val stopping = !permissionDenied && phase == DiscoveryPhase.STOPPING
+    Column(Modifier.fillMaxWidth()) {
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(label, Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite })
+            if (searching) {
+                TextButton(onClick = stopSearch) { Text("Stop search") }
+            } else if (!stopping) {
+                TextButton(onClick = discover) { Text("Find servers") }
+            }
+        }
+        if (searching || stopping) LinearProgressIndicator(Modifier.fillMaxWidth())
+    }
+}
+
+@Composable
 private fun ConnectionForm(
     connection: ConnectionState,
     connect: (String, String) -> Unit,
@@ -127,7 +216,7 @@ private fun ConnectionForm(
     var address by remember(connection.savedAddress) { mutableStateOf(connection.savedAddress) }
     var code by remember { mutableStateOf("") }
     Column(
-        Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+        Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         OutlinedTextField(
@@ -150,6 +239,31 @@ private fun ConnectionForm(
             if (connection.connected || connection.connecting) {
                 OutlinedButton(onClick = disconnect) { Text("Disconnect") }
             }
+        }
+    }
+}
+
+@Composable
+private fun CodeForm(id: String, status: String?, connecting: Boolean, connect: (String) -> Unit, probe: () -> Unit) {
+    var code by remember(id) { mutableStateOf("") }
+    OutlinedTextField(
+        code, { if (it.length <= 6 && it.all { digit -> digit in '0'..'9' }) code = it },
+        Modifier.fillMaxWidth(),
+        label = { Text("Pairing code") }, singleLine = true,
+        supportingText = { Text(status ?: "Request a code from the server.") },
+        visualTransformation = PasswordVisualTransformation(),
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+    )
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Button(
+            onClick = {
+                connect(code)
+                code = ""
+            },
+            enabled = code.length == 6 && !connecting,
+        ) { Text("Pair and connect") }
+        OutlinedButton(onClick = probe, enabled = !connecting) {
+            Text("Request code")
         }
     }
 }

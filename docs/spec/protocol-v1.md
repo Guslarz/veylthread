@@ -1,14 +1,36 @@
 # Protocol v1
 
-The protocol uses TCP port 47717 with TLS 1.3. The pairing code is 75 characters of unpadded URL-safe Base64. It decodes to the 32-byte SHA-256 fingerprint of the DER-encoded certificate followed by a 24-byte random secret. The client verifies the certificate during the handshake before sending the secret. Regenerating the Pi configuration invalidates the pairing code and saved pairings.
+The protocol uses TLS 1.3 over TCP, with port 47717 as the default.
 
-Each message is a UTF-8 JSON object terminated by an LF. The maximum message size is 4096 bytes including the LF. Key names are platform-independent.
+## Discovery and pairing
+
+[Issue #6](https://github.com/Guslarz/veylthread/issues/6)
+
+The server advertises the local DNS-SD service `_veylthread._tcp.local.` with its hostname, TCP port, and an `id` TXT record containing the SHA-256 fingerprint of its DER-encoded certificate in unpadded URL-safe Base64. The Android app discovers services in the foreground, lists them, and uses the selected service's current address. Pairing is tied to the server's identity, so address and port changes require no new code.
+
+While DNS-SD discovery runs, the app checks the last successfully used address and port. For an older pairing with a manually saved IP address and no port, it uses port 47717. The app lists the saved server after verifying its certificate in a brief TLS handshake. This check exchanges only TLS handshake data. A DNS-SD result for the same identity supersedes the saved endpoint.
+
+When the app discovers an unknown server identity, it sends `pair_probe` over TLS 1.3. The server accepts pairing requests from clients on the local link and displays a six-digit code in a desktop notification if there is no active code. Each code expires 60 seconds after generation, allows up to five started attempts, and can authorize one pairing. The app can request a code again. If the desktop session is unavailable or the notification fails, the server returns `notification`.
+
+The app uses the code as the password for [SPAKE2-edwards25519-SHA256-HKDF-HMAC](https://www.rfc-editor.org/rfc/rfc9382.html). Roles A and B use the UTF-8 identifiers `veylthread-client` and `veylthread-server`, respectively. Both sides derive the password scalar as `SHA512(ASCII code) mod p`, interpreting the digest as a little-endian integer. Here `p` is the order of the Edwards25519 prime-order subgroup. The associated data is the 32-byte fingerprint of the certificate presented in the TLS handshake.
+
+The app sends its token only after verifying the server's confirmation. The server stores only the SHA-256 hash of the client's random 24-byte token. The app encrypts the token with a key from Android Keystore and pins the server certificate on later connections. The server records the token and consumes the code under the same lock. Replacing the server certificate invalidates saved pairings.
+
+The server continues to accept the v1 token from its configuration for older clients. The updated app migrates an existing pairing when it discovers a server with the same certificate fingerprint. The legacy administrator code consists of 75 characters of unpadded URL-safe Base64 and contains the certificate fingerprint followed by the 24-byte token.
+
+Each message is a UTF-8 JSON object terminated by an LF. The maximum message size is 4096 bytes including the LF. Binary fields use unpadded URL-safe Base64. Key names are platform-independent.
 
 | Direction | Type | Fields |
 |---|---|---|
-| Client → server, first message | `hello` | `version: 1`. The `token` is the final 24 bytes of the decoded pairing code, encoded as unpadded URL-safe Base64. |
+| Client → server, first message | `pair_probe` | `version: 1`. |
+| Server → client | `pair_pending` | `version: 1`. Confirms that a code is available and ends the connection. |
+| Client → server, first message | `pair` | `version: 1`. `point` is point A in compressed Ed25519 format. |
+| Server → client | `pair_challenge` | `version: 1`. `point` is point B and `proof` is the MAC for role B. |
+| Client → server | `pair_confirm` | `version: 1`. `proof` is the MAC for role A and `token` is a random 24-byte credential. |
+| Server → client | `paired` | `version: 1`. Confirms that the server saved the pairing. |
+| Client → server, first message or after `paired` | `hello` | `version: 1`. `token` is the client's credential. |
 | Server → client | `ready` | `version: 1`. The optional `chords: true` field indicates support for `chord`. |
-| Server → client | `error` | `reason` is `auth`, `busy`, `protocol`, or `input`. Ends the session. |
+| Server → client | `error` | `reason` is `auth`, `busy`, `protocol`, `input`, `pair_expired`, `pair_attempts`, `notification`, or `pairing`. Ends the session. |
 | Client → server | `move` | `x` and `y` are relative integers from −127 to 127. |
 | Client → server | `scroll` | `y` is the number of steps from −10 to 10. Positive values scroll up. |
 | Client → server | `button` | `button` is `left` or `right`. `action` is `down`, `up`, or `tap`. |
@@ -19,6 +41,18 @@ Each message is a UTF-8 JSON object terminated by an LF. The maximum message siz
 | Server → client | `pong` | No additional fields. |
 
 After receiving `ready`, the client sends a `ping` every 3 seconds. Each side closes the connection after 12 seconds without receiving a message. The server releases held buttons before accepting a new session. A `key` message presses and releases the key and its modifiers in a single event.
+
+## Search status in the Android app
+
+[Issue #11](https://github.com/Guslarz/veylthread/issues/11)
+
+The connection screen shows a progress indicator while discovery starts, runs, or stops. Once Android confirms that discovery has stopped, the indicator disappears and the app offers to start again. Search errors and missing permissions have distinct messages. Users can select servers as results arrive and after manually stopping the search. Discovery stops when the app goes to the background and starts again when the app returns to the foreground with local network permission.
+
+### Acceptance criteria for issue #11
+
+- Open the connection screen on a network without a server. Verify that the progress indicator and search status remain visible while discovery runs.
+- Tap **Stop search**. After Android confirms that discovery has stopped, verify that **Search stopped** and **Find servers** appear. Tap **Find servers** and verify that the progress indicator returns. Discovered servers remain selectable while the search runs and after stopping it manually.
+- On Android 17, revoke local network permission. Verify that the screen reports the missing permission and does not indicate that a search is running.
 
 ## Key combinations
 
@@ -44,3 +78,11 @@ The server validates the entire array before sending any events to the input dev
 2. Hold the phone in portrait and switch to **Manual**. Verify that the screen rotates. Select **Ctrl** and **A**, tap **Send**, and verify that the editor selects all text. Use an input event viewer on the Pi to check a combination of two regular keys. Both key presses must precede the first key release.
 3. Save Ctrl+A with **Save**. In **Shortcuts**, create another combination with **Add shortcut**, move it above Ctrl+A, and run Ctrl+A from the list. Restart the app and check the order. Remove one shortcut, restart the app again, and check the updated list.
 4. Switch from **Manual** to **Shortcuts**, then from **Manual** to **Touchpad**. Verify that the default orientation returns and remote control continues without reconnecting. With an older server, verify that Live works and that users can save and organize shortcuts while sending combinations is disabled.
+
+## Acceptance criteria for issue #6
+
+- On a shared local network, open the app and select the Pi from the list without entering its address or port. Discovering an unpaired server displays a desktop notification with six digits, including any leading zero.
+- Try an incorrect code, then wait more than one minute and try the correct code. Both attempts fail. Request a fresh code and pair the devices. A second phone cannot reuse a consumed code.
+- Restart the app and server, then change the Pi's network address or the server port. Select the server and use the touchpad without entering a code. The app never sends the saved token to a server presenting a different certificate.
+- Try concurrent pairings with the same code and confirmations calculated for a different certificate. At most one concurrent attempt saves its token. Confirmations bound to the wrong certificate fail.
+- After connecting successfully, restart the app while DNS-SD responses are delayed. Verify that the saved server appears after its certificate is checked. Change the server port or put a server with a different certificate at its old address. The stale endpoint produces no result, and the correct server's DNS-SD response allows the app to connect without pairing again.

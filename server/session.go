@@ -3,7 +3,6 @@ package main
 import (
 	"bufio"
 	"crypto/subtle"
-	"encoding/base64"
 	"encoding/json"
 	"log"
 	"net"
@@ -17,6 +16,8 @@ type message struct {
 	Type    string   `json:"type"`
 	Version int      `json:"version,omitempty"`
 	Chords  bool     `json:"chords,omitempty"`
+	Point   string   `json:"point,omitempty"`
+	Proof   string   `json:"proof,omitempty"`
 	Token   string   `json:"token,omitempty"`
 	Reason  string   `json:"reason,omitempty"`
 	X       int      `json:"x,omitempty"`
@@ -42,6 +43,7 @@ type eventDevice interface {
 type sessionServer struct {
 	device eventDevice
 	token  []byte
+	pairs  *pairings
 	active sync.Mutex
 }
 
@@ -71,12 +73,38 @@ func (s *sessionServer) handle(conn net.Conn) {
 	if err != nil {
 		return
 	}
+	if hello.Version == 1 && (hello.Type == "pair" || hello.Type == "pair_probe") {
+		if s.pairs == nil || !localPeer(conn.RemoteAddr()) {
+			reject("auth")
+			return
+		}
+		if hello.Type == "pair_probe" {
+			if reason := s.pairs.probe(); reason != "" {
+				reject(reason)
+				return
+			}
+			_ = reply(message{Type: "pair_pending", Version: 1})
+			return
+		}
+		if reason := s.pairs.exchange(hello, read, reply); reason != "" {
+			reject(reason)
+			return
+		}
+		if reply(message{Type: "paired", Version: 1}) != nil {
+			return
+		}
+		hello, err = read()
+		if err != nil {
+			return
+		}
+	}
 	if hello.Type != "hello" || hello.Version != 1 {
 		reject("protocol")
 		return
 	}
-	token, err := base64.RawURLEncoding.DecodeString(hello.Token)
-	if err != nil || subtle.ConstantTimeCompare(token, s.token) != 1 {
+	token, err := wireEncoding.DecodeString(hello.Token)
+	if err != nil || len(token) != tokenSize ||
+		(subtle.ConstantTimeCompare(token, s.token) != 1 && (s.pairs == nil || !s.pairs.accepts(token))) {
 		reject("auth")
 		return
 	}
