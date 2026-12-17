@@ -30,7 +30,7 @@ func run(args []string) error {
 		return nil
 	}
 	if len(args) == 0 {
-		return errors.New("usage: veylthread-server {init|pairing-code|serve} [options]")
+		return errors.New("usage: veylthread-server {init|pairing-code|serve|update} [options]")
 	}
 	flags := flag.NewFlagSet(args[0], flag.ContinueOnError)
 	configPath := flags.String("config", "/etc/veylthread/server.json", "server configuration")
@@ -47,6 +47,8 @@ func run(args []string) error {
 		return errors.New("unexpected positional arguments")
 	}
 	switch args[0] {
+	case "update":
+		return updateServer()
 	case "init":
 		return createConfig(*configPath)
 	case "pairing-code":

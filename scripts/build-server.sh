@@ -22,6 +22,6 @@ for arch in arm64 armv7; do
             -ldflags "-X main.version=$version" -o "$stage/$package/veylthread-server" .
     )
     install -m 0755 "$root/packaging/install.sh" "$stage/$package/"
-    install -m 0644 "$root"/packaging/{veylthread.service,70-veylthread.rules} "$stage/$package/"
+    install -m 0644 "$root"/packaging/{veylthread.service,veylthread-update.service,veylthread-update.timer,70-veylthread.rules} "$stage/$package/"
     tar -czf "$root/dist/$package.tar.gz" -C "$stage" "$package"
 done

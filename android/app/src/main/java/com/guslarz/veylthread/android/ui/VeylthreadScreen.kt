@@ -66,6 +66,7 @@ internal fun VeylthreadScreen(
     touchpadSensitivity: Int,
     onTouchpadSensitivityChange: (Int) -> Unit,
     send: (InputCommand) -> Unit,
+    aboutSettings: @Composable () -> Unit,
 ) {
     var keyboard by rememberSaveable { mutableStateOf(false) }
     var keyboardMode by rememberSaveable { mutableStateOf(KeyboardMode.Live) }
@@ -182,7 +183,7 @@ internal fun VeylthreadScreen(
         }
     }
     if (settingsOpen) {
-        InputSettings(touchpadSensitivity, onTouchpadSensitivityChange) { settingsOpen = false }
+        SettingsDialog(touchpadSensitivity, onTouchpadSensitivityChange, aboutSettings) { settingsOpen = false }
     }
 }
 

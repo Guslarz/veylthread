@@ -22,6 +22,7 @@ import com.guslarz.veylthread.android.connection.Discovery
 import com.guslarz.veylthread.android.connection.PreferencesPairingStore
 import com.guslarz.veylthread.android.connection.Remote
 import com.guslarz.veylthread.android.connection.TlsSession
+import com.guslarz.veylthread.android.update.AppUpdates
 import kotlinx.coroutines.Dispatchers
 
 private const val LAN_PERMISSION = "android.permission.ACCESS_LOCAL_NETWORK"
@@ -30,6 +31,7 @@ private const val TOUCHPAD_SENSITIVITY = "touchpad_sensitivity"
 class MainActivity : ComponentActivity() {
     private lateinit var remote: Remote
     private lateinit var discovery: Discovery
+    private lateinit var updates: AppUpdates
     private var foreground = false
     private var permissionDenied by mutableStateOf(false)
     private val requestLan = registerForActivityResult(ActivityResultContracts.RequestPermission()) { allowed ->
@@ -43,6 +45,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        updates = AppUpdates(this)
         remote = Remote(
             PreferencesPairingStore(getSharedPreferences("pairing", MODE_PRIVATE)),
             Dispatchers.Main.immediate,
@@ -88,6 +91,7 @@ class MainActivity : ComponentActivity() {
                         inputPreferences.edit { putInt(TOUCHPAD_SENSITIVITY, percent) }
                     },
                     send = remote::send,
+                    aboutSettings = { updates.AboutContent() },
                 )
             }
         }
@@ -108,6 +112,7 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         foreground = true
+        updates.check()
         if (permissionAllowed()) remote.resume()
         if (!permissionDenied || permissionAllowed()) discover()
     }
